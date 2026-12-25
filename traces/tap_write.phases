@@ -1,0 +1,9 @@
+scan_phase_cycles 0
+timer14_phase_cycles 0
+scenario tap_write
+script tap_write.script
+eeprom_out eeprom_tap_write.bin
+led_flash_mask 0xffffff
+time_tolerance 64
+led_time_tolerance 64
+cv_value_tolerance 0

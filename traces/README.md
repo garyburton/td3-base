@@ -27,6 +27,7 @@ pattern's LED) and are masked out by `tools/trace_diff.mjs`; all other bits must
 | `play_up.json` | PATTERN PLAY block 16 (16 steps straight, 13 notes): accents, slides + descending and **ascending** glide, 2600 units |
 | `edit_pitch.json` | scripted PATTERN WRITE edit: pitch entry/audition, WRITE/NEXT preview + accent/slide toggles, START save, playback with edited glide; 5770 units |
 | `edit_ops.json` | scripted storage ops: FUNCTION+CPY/PST between slots, section B select, hold-pattern+CLEAR; verifies EEPROM via initial/final hashes (LED events masked) |
+| `tap_write.json` | running PATTERN WRITE tap-write: CLEAR wipes timing + starts metronome, WRITE/NEXT short/long taps set notes, START/STOP saves timing + stops; 143 events, EEPROM byte-exact |
 | `track_write.json` | scripted TRACK WRITE: track entry append (WRITE/NEXT), transpose/position, DEL/INS with EEPROM rewrite, playback/stop; 293 events, EEPROM byte-exact |
 | `track_play.json` | scripted TRACK PLAY: 5-entry track chaining (slide/glide, ties, transpositions, track wrap), START/STOP; 642 events, EEPROM byte-exact |
 | `settings_channel.json` | scripted FUNCTION+CH channel pages: out channel 12 -> 15, in channel 17 (omni), EEPROM `0x3081/0x3082`, playback with MIDI OUT on channel 15 and STOP CC123 on channel 1; 51/51 non-LED events exact, EEPROM byte-exact (LED masked) |

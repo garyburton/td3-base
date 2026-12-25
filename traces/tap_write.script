@@ -1,0 +1,22 @@
+# probe tap-write with START/STOP storing the tapped timing
+init 1527 0x400 0x200
+key 4 60 60
+key 2 60 60
+key 4 60 60
+key 6 60 60
+key 8 60 60
+key 11 60 60
+key 3 100 100
+wait 600
+key 1 250 80
+wait 400
+key 0 250 80
+wait 250
+key 23 60 80
+wait 200
+key 23 160 80
+wait 200
+key 23 60 80
+wait 275
+key 1 250 80
+wait 100

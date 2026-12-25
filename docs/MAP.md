@@ -235,6 +235,20 @@ slice 5 below.
   does not alter F8 stepping in stock). Traces: `midi_cc` (66 events, incl. bend extremes),
   `midi_pitch` (68 events, EEPROM exact). Remaining MIDI gap: TRIG sync input.
 
+- slice 14 (running tap-write): CLEAR held while PATTERN WRITE plays wipes the working pattern's
+  timing (`mask=0`, `rest=0xffff`, pitches retained) and enters tap-write (`0x2000055c=1`,
+  metronome stride 6 triplet / 4 straight, two subdivisions per step). The TIMER13 ISR routes
+  to `FUN_08009180`: metronome CV low (`table+0x48`) at u=0 else high (`table+0x60`) on
+  `u % stride == 0`; WRITE/NEXT is immediate in tap-write (`FUN_08004FD8` key-23 press):
+  sets `edit_armed`, sets the current step's note-start bit / clears its rest bit, advances the
+  pitch-sequence cursor (initial 0xffff -> first tap pitch[0]) and plays the stored pitch with
+  gate on while the key is held; release gates off. Pattern wrap with tap state 2 auto-stores
+  to EEPROM (`FUN_080039FC`), resets step/note cursor, and resumes pattern playback; START/STOP
+  in tap-write stores timing as-is and stops (M16). Port fields `tap_mode/state/u/stride/note`;
+  trace `tap_write` (143 events incl. metronome/taps/held gate/stop CC123/FC, EEPROM exact).
+  Note: a long post-wrap auto-store probe can hit a stock/emulator F8 flood; the golden uses the
+  clean START/STOP store path and keeps the stop mid clock-interval to avoid a boundary F8.
+
 Trace method notes: golden traces from a mid-run snapshot carry the stock's tick phases.
 `play_long.phases` / `play_up.phases` supply the port's scan-tick and TIMER14 phase alignment
 (`scan_phase_cycles` is a within-bin hint, calibrated so glide samples match; `timer14_phase_cycles`

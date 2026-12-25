@@ -118,6 +118,12 @@ typedef struct {
     uint32_t blink_cur;     /* (+0x20) */
     uint32_t blink_limit;   /* (+0x24) 2 triplet / 3 straight */
     uint8_t blink_bit;      /* selected-pattern LED blink state */
+    /* Running tap-write (PATTERN WRITE + CLEAR while playing; FUN_08009180). */
+    uint8_t tap_mode;       /* stock 0x2000055c */
+    uint8_t tap_state;      /* stock 0x20000558: 0 idle, 1 wait one loop, 2 store on wrap */
+    uint32_t tap_u;         /* stock 0x20000560: two subdivisions per step */
+    uint32_t tap_stride;    /* metronome spacing: 6 triplet / 4 straight */
+    uint8_t tap_note;       /* current tapped pitch (stock 0x20000568 table index) */
     uint8_t midi_note;      /* 0x200004c3: note last sent on (DIN) */
     uint8_t midi_vel;       /* 0x2000050c */
     uint8_t note_active;    /* 0x200004dc: note on sent, off owed */

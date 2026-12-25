@@ -707,6 +707,106 @@ static void seq_sub_wrap(td3_t *t)
     else seq_half_step(t);
 }
 
+/* ---- running tap-write (CLEAR in running PATTERN WRITE; FUN_08002FBC / FUN_08009180) ---- */
+
+static void seq_tap_start(td3_t *t)
+{
+    t->seq.tap_u = (uint32_t)t->seq.step * 2u;
+    t->seq.tap_mode = 1;
+    t->seq.tap_state = 0;
+    t->seq.tap_stride = t->pat[0x31] ? 6u : 4u;
+    t->pat[0x34] = 0; t->pat[0x35] = 0;       /* note-start mask = 0 */
+    t->pat[0x36] = 0xff; t->pat[0x37] = 0xff; /* all steps rest */
+    t->seq.note_idx = 0xff;                   /* first tap uses pitch[0] */
+    t->edit_armed = 0;
+    t->seq.glide_active = 0;
+    if (t->gate) { t->gate = 0; publish_gate(t); }
+    if (t->accent) { t->accent = 0; publish_accent(t); } /* stock BOP PB3 high */
+    publish_led(t);
+}
+
+static void seq_tap_press(td3_t *t)
+{
+    if (!t->seq.tap_mode) return;
+    t->edit_armed = 1;
+    if (t->seq.tap_state == 0) {
+        if (t->seq.step == 0 && t->seq.tap_u != 0) t->seq.tap_state = 1;
+        else t->seq.tap_state = 2;
+    }
+    uint16_t bit = (uint16_t)(1u << (t->seq.step & 15u));
+    if (!(pattern_mask(t) & bit)) {
+        uint16_t mask = (uint16_t)(pattern_mask(t) | bit);
+        uint16_t rest = (uint16_t)(pattern_rest(t) & ~bit);
+        t->pat[0x34] = (uint8_t)mask; t->pat[0x35] = (uint8_t)(mask >> 8);
+        t->pat[0x36] = (uint8_t)rest; t->pat[0x37] = (uint8_t)(rest >> 8);
+        uint8_t cur;
+        if (t->seq.note_idx < 0x10u) { cur = (uint8_t)(t->seq.note_idx + 1u); t->seq.note_idx = cur; }
+        else { cur = 0; t->seq.note_idx = 0; }
+        uint8_t pn = (uint8_t)(t->pat[1 + (cur & 15u)] & 0x7fu);
+        t->seq.tap_note = pn;
+        publish_cv(t, td3_note_to_cv((int)pn));
+    }
+    if (!t->gate) { t->gate = 1; publish_gate(t); }
+}
+
+static void seq_tap_finish(td3_t *t)
+{
+    if (t->gate) { t->gate = 0; publish_gate(t); }
+    t->seq.tap_mode = 0;
+    t->seq.tap_state = 0;
+    t->seq.tap_u = 0;
+    t->edit_armed = 0;
+    t->seq.active = 1;
+    t->seq.half = 1;
+    t->seq.step = 0;
+    t->seq.note_idx = 0;
+    t->seq.transpose = t->transpose_global;
+    t->seq.glide_active = 0;
+    t->pattern_dirty = 1;
+    save_pattern(t); /* FUN_080039FC: flush working pattern to EEPROM */
+    publish_led(t);
+}
+
+/* FUN_08009180: one tap-write metronome subdivision tick */
+static void seq_tap_tick(td3_t *t)
+{
+    uint8_t steps = t->pat[0x32] ? (uint8_t)(t->pat[0x32] & 0x3fu) : 16u;
+    uint32_t u = t->seq.tap_u;
+    if (u < (uint32_t)steps * 2u - 1u) {
+        u++;
+        t->seq.tap_u = u;
+    } else {
+        t->seq.tap_u = 0;
+        u = 0;
+        if (t->seq.tap_state == 2) { seq_tap_finish(t); return; }
+        if (t->seq.tap_state == 1) t->seq.tap_state = 2;
+    }
+    int armed = t->edit_armed;
+    int gate_on = 0;
+    if ((u % t->seq.tap_stride) == 0) {
+        /* Metronome: lower note on the first beat, high note otherwise. */
+        publish_cv(t, td3_note_to_cv(u == 0 ? 0x30 : 0x3c));
+        gate_on = 1;
+    } else if (armed) {
+        publish_cv(t, td3_note_to_cv((int)t->seq.tap_note));
+        gate_on = 1;
+    }
+    if (gate_on) {
+        if (!t->gate) { t->gate = 1; publish_gate(t); }
+    } else if (t->gate) {
+        t->gate = 0;
+        publish_gate(t);
+    }
+    uint8_t s = (uint8_t)((u + 1u) >> 1);
+    if (steps <= s) s = 0;
+    t->seq.step = s;
+    if (armed) {
+        uint16_t bit = (uint16_t)(1u << (s & 15u));
+        uint16_t rest = (uint16_t)(pattern_rest(t) & ~bit);
+        t->pat[0x36] = (uint8_t)rest; t->pat[0x37] = (uint8_t)(rest >> 8);
+    }
+}
+
 /* One TIMER13 tick (FUN_08008bc0 ISR body) */
 static void seq_t13_tick(td3_t *t)
 {
@@ -716,7 +816,8 @@ static void seq_t13_tick(td3_t *t)
     if (t->seq.step == 1) seq_apply_limits(t);
     if (t->seq.sub_cur >= t->seq.sub_limit) {
         t->seq.sub_cur = 0;
-        seq_sub_wrap(t);
+        if (t->seq.tap_mode) seq_tap_tick(t);
+        else seq_sub_wrap(t);
         seq_blink(t);
     } else {
         t->seq.sub_cur++;
@@ -1550,6 +1651,10 @@ static void track_insert(td3_t *t)
 
 static void ui_press(td3_t *t, uint8_t id)
 {
+    if (t->seq.tap_mode) {
+        if (id == TD3_KEY_WRITE_NEXT) seq_tap_press(t);
+        return;
+    }
     if (t->settings_ui && settings_handle_key(t, id)) return;
     switch (id) {
     case TD3_KEY_PITCH_MODE:
@@ -1677,6 +1782,7 @@ static void ui_press(td3_t *t, uint8_t id)
 
 static void ui_command(td3_t *t, uint8_t id)
 {
+    if (t->seq.tap_mode && id != TD3_KEY_START_STOP) return;
     /* BACK + WRITE/NEXT pressed together enter the SYNC settings page when stopped. */
     if (id == TD3_KEY_BACK && t->key_down[TD3_KEY_WRITE_NEXT] &&
         !t->key_fired[TD3_KEY_WRITE_NEXT]) {
@@ -1722,8 +1828,10 @@ static void ui_command(td3_t *t, uint8_t id)
         } else if (t->ui == TD3_UI_NORMAL && t->mode == TD3_MODE_PATTERN_WRITE) {
             /* Hold pattern-select key + CLEAR: select that slot, reset its buffer and write EEPROM */
             static const uint8_t whites[8] = { 4, 6, 8, 9, 11, 13, 15, 16 };
+            int white_held = 0;
             for (unsigned i = 0; i < 8; i++) {
                 if (t->key_down[whites[i]]) {
+                    white_held = 1;
                     t->pattern_slot = (uint8_t)i;
                     clear_pattern_buffer(t);
                     save_pattern(t);
@@ -1731,9 +1839,20 @@ static void ui_command(td3_t *t, uint8_t id)
                     break;
                 }
             }
+            /* CLEAR while playing PATTERN WRITE enters running tap-write (FUN_08002FBC). */
+            if (!white_held && t->seq.active && !t->seq.tap_mode &&
+                !t->key_down[TD3_KEY_FUNCTION] &&
+                !((t->settings[11] & 3u) == 3u && (t->settings[10] & 3u) <= 1u))
+                seq_tap_start(t);
         }
         break;
     case TD3_KEY_START_STOP:
+        if (t->seq.tap_mode) {
+            /* M16: START/STOP during tap-write stores the tapped timing and stops. */
+            seq_tap_finish(t);
+            seq_stop(t);
+            break;
+        }
         if (t->mode < TD3_MODE_PATTERN_PLAY) {
             if (!t->seq.active) {
                 /* FUN_08005f58 track start path: refresh track byte (FUN_080034ac/setsel),
@@ -1777,7 +1896,11 @@ void td3_key_raw(td3_t *t, uint8_t id, uint8_t down)
         t->key_down[id] = 0;
         t->key_state[id] = 0;
         t->key_cd[id] = 0;
-        if (id == TD3_KEY_WRITE_NEXT) {
+        if (id == TD3_KEY_WRITE_NEXT && t->seq.tap_mode) {
+            /* End the tapped note; gate was on while WRITE/NEXT was held. */
+            t->edit_armed = 0;
+            if (t->gate) { t->gate = 0; publish_gate(t); }
+        } else if (id == TD3_KEY_WRITE_NEXT) {
             /* WRITE/NEXT release: end preview gate, clear armed flag, advance cursor,
              * or leave TIME at the end */
             t->edit_armed = 0;
@@ -1823,13 +1946,13 @@ static void key_scan(td3_t *t)
             t->key_state[id] = 2;
         } else if (t->key_state[id] == 2) {
             t->key_state[id] = 4;
-            if (is_delayed_key(id)) {
+            if (is_delayed_key(id) && !(id == TD3_KEY_WRITE_NEXT && t->seq.tap_mode)) {
                 t->key_cd[id] = 14;
             } else if (!t->key_fired[id]) {
                 t->key_fired[id] = 1;
                 ui_press(t, id);
             }
-        } else if (is_delayed_key(id) && !t->key_fired[id]) {
+        } else if (is_delayed_key(id) && !(id == TD3_KEY_WRITE_NEXT && t->seq.tap_mode) && !t->key_fired[id]) {
             if (t->key_cd[id] > 0) t->key_cd[id]--;
             if (t->key_cd[id] == 0) {
                 t->key_fired[id] = 1;
