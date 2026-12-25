@@ -1733,6 +1733,7 @@ static void ui_press(td3_t *t, uint8_t id)
             time_set_step(t, 2);
             time_advance(t);
         } else if (!t->key_down[TD3_KEY_FUNCTION]) {
+            if (t->section == TD3_SECTION_A) t->slot_enabled = 0;
             t->section = TD3_SECTION_A;
             if (t->track_pending) { t->pend_section = t->section; t->append_section = t->section; }
             publish_led(t);
@@ -1748,6 +1749,7 @@ static void ui_press(td3_t *t, uint8_t id)
         } else if (t->ui == TD3_UI_TIME) {
             /* SLIDE has no function in TIME mode */
         } else if (!t->key_down[TD3_KEY_FUNCTION]) {
+            if (t->section == TD3_SECTION_B) t->slot_enabled = 0;
             t->section = TD3_SECTION_B;
             if (t->track_pending) { t->pend_section = t->section; t->append_section = t->section; }
             publish_led(t);

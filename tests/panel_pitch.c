@@ -105,7 +105,7 @@ int main(int argc, char **argv)
     fprintf(o, " \"scenario\": \"panel_pitch\",\n");
     fprintf(o, " \"description\": \"PATTERN WRITE panel script: PITCH MODE note entry (C,D,E), DOWN/UP octave modifiers, TIME MODE, WRITE/NEXT, ACCENT/UP/DOWN time entry, FUNCTION, ACCENT/SLIDE section\",\n");
     fprintf(o, " \"units_per_ms\": 2,\n");
-    fprintf(o, " \"led_flash_mask\": \"0x400000\",\n");
+    fprintf(o, " \"led_flash_mask\": \"0x0\",\n");
     fprintf(o, " \"unit_cycles\": %u,\n", UNIT_CYCLES);
     fprintf(o, " \"knobs\": { \"bpm\": 101, \"group\": \"0x400\", \"mode\": \"0x200\" },\n");
     fprintf(o, " \"steps\": [\n");
