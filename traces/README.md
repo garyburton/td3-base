@@ -14,7 +14,10 @@ C port can be compared against it directly:
 - `midi` — bytes sent on USART0 (DIN MIDI OUT)
 - `eeprom` — sha256 of the whole 64 KB EEPROM; images saved as `*.bin`
 
-Time unit: 1 unit = 84000 core cycles (the emulator's "unit"; timestamps in `u`).
+Time unit: 1 unit = 84000 core cycles at 168 MHz = **0.5 ms** (2 units/ms); timestamps in `u`.
+
+`led_flash_mask` lists LED bits that flash with the beat (here `0x400000`, the selected
+pattern's LED) and are masked out by `tools/trace_diff.mjs`; all other bits must match exactly.
 
 | file | what |
 |---|---|

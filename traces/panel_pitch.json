@@ -2,7 +2,8 @@
  "format": "td3-base golden trace v1",
  "scenario": "panel_pitch",
  "description": "PATTERN WRITE panel script: PITCH MODE note entry (C,D,E), DOWN/UP octave modifiers, TIME MODE, WRITE/NEXT, ACCENT/UP/DOWN time entry, FUNCTION, ACCENT/SLIDE section",
- "units_per_ms": 1,
+ "units_per_ms": 2,
+ "led_flash_mask": "0x400000",
  "unit_cycles": 84000,
  "knobs": {
   "bpm": 101,

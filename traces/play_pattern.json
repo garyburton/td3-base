@@ -2,7 +2,8 @@
  "format": "td3-base golden trace v1",
  "scenario": "play_pattern",
  "description": "PATTERN PLAY: hold START/STOP ~125 emulated ms then run 1.4 s; records pitch CV, gate PB5, accent PB3, slide PA3, LED word and MIDI OUT bytes",
- "units_per_ms": 1,
+ "units_per_ms": 2,
+ "led_flash_mask": "0x400000",
  "unit_cycles": 84000,
  "knobs": {
   "bpm": 101,

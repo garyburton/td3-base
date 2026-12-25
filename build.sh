@@ -1,0 +1,23 @@
+#!/bin/sh
+# td3-base build script.
+#   build.sh --host    build host-native parity tests (default)
+#   (--arm and --web targets arrive with the device HAL / web platform slice)
+set -eu
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+CC="${CC:-cc}"
+CFLAGS="${CFLAGS:--std=c11 -O2 -Wall -Wextra}"
+mkdir -p "$ROOT/build"
+
+case "${1:---host}" in
+  --host|"")
+    $CC $CFLAGS -I"$ROOT/base/include" -I"$ROOT/tests" \
+      "$ROOT/base/app/knobs.c" "$ROOT/base/app/pitch.c" "$ROOT/base/app/td3.c" \
+      "$ROOT/tests/sha256.c" "$ROOT/tests/panel_pitch.c" \
+      -o "$ROOT/build/panel_pitch"
+    echo "built $ROOT/build/panel_pitch"
+    ;;
+  *)
+    echo "usage: build.sh [--host]" >&2
+    exit 1
+    ;;
+esac

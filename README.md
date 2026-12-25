@@ -5,9 +5,11 @@ official 1.3.7 image) with **1:1 functional parity**, intended as the TD-3 equiv
 `fm1-base`: a reusable base layer that custom firmwares build on (as a git submodule) and that
 also compiles for the browser (WASM + AudioWorklet), like the fm1 web emulator.
 
-Status: **phase 0** — specification + parity oracle in place (this repo currently holds the
-reverse-engineering map and the golden traces recorded from the stock 1.3.7 firmware running on
-the Unicorn board model). Porting starts with the panel hardware slice.
+Status: **slice 1 done (host, parity)** — the C port's panel slice (knob decoders, key→note
+mapping, pitch CV formula, PITCH/TIME/FUNCTION modes, octave modifiers, section A/B, delayed
+75 ms command timer, LED composition) reproduces every checkpoint of the stock golden trace
+`panel_pitch.json` via `tools/parity.sh`. Next slices: sequencer/playback trace, then device HAL
+(GD32 + web WASM/AudioWorklet).
 
 ## Layout (planned, mirroring fm1-base)
 

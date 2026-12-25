@@ -3,6 +3,11 @@
 Every item gets a base module + function name and a parity scenario before it is considered done.
 Addresses are from the official 1.3.7 application image at `0x08002800` (see `td3-re/ghidra_out/`).
 
+**Progress:** slice 1 (panel: knobs, pitch/CV, PITCH/TIME/FUNCTION, octave modifiers, section
+A/B, LED compose, 75 ms command timer) is implemented in C (`base/app/{knobs,pitch,td3}.c`) and
+passes `tools/parity.sh` against `traces/panel_pitch.json` on the host build. Golden traces mask
+one flashing LED bit (`0x400000`, selected-pattern LED follows the beat).
+
 ## Boot / clock / core
 
 | 1.3.7 | role | target | status |
