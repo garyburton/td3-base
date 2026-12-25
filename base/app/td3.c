@@ -2075,8 +2075,12 @@ static void service_panel_tick(td3_t *t)
     uint32_t out = t->service_led & 0x7fffffu;
     if (t->led != out) { t->led = out; if (t->io.led) t->io.led(t->io.ctx, out); }
 
-    for (uint8_t i = 0; i < TD3_KEY_COUNT; i++)
-        if (t->service_seen[i]) t->service_led &= ~service_key_mask[i];
+    for (uint8_t i = 0; i < TD3_KEY_COUNT; i++) {
+        if (!t->service_seen[i]) continue;
+        if (i == 22 || i == 23) continue; /* BACK/WRITE keep their lit state */
+        if ((t->service_seen[22] || t->service_seen[23]) && (i == 0 || i == 1)) continue;
+        t->service_led &= ~service_key_mask[i];
+    }
 
     int pressed = -1;
     for (uint8_t i = 0; i < TD3_KEY_COUNT; i++) {
@@ -2089,7 +2093,9 @@ static void service_panel_tick(td3_t *t)
     for (uint8_t i = 0; i < TD3_KEY_COUNT; i++)
         if (!t->service_seen[i]) { all_seen = 0; break; }
     if (pressed >= 0 && pressed < (int)TD3_KEY_COUNT) {
-        t->service_led |= service_key_mask[pressed];
+        if (pressed == 22) t->service_led = (t->service_led & ~2u) | 1u;
+        else if (pressed == 23) t->service_led |= 3u;
+        else t->service_led |= service_key_mask[pressed];
         t->service_seen[pressed] = 1;
     }
 
@@ -2124,10 +2130,22 @@ static void service_panel_tick(td3_t *t)
         t->service_mode_seen |= (uint8_t)(1u << b);
         if (t->service_mode_seen == 0x0fu) trig = 0x0f;
     }
-    if (trig) t->service_power_count = trig;
-    if (t->service_power_count) {
-        t->service_power_count--;
-        t->service_led &= ~3u;
+    if (t->service_seen[23]) {
+        if (trig && !t->service_power_count && t->service_group_seen == 0x7fu &&
+            t->service_mode_seen != 0x0fu) {
+            t->service_power_count = 15;
+            t->service_led ^= 3u;
+        } else if (t->service_power_count) {
+            t->service_power_count--;
+            if (t->service_power_count == 6 || t->service_power_count == 0)
+                t->service_led ^= 3u;
+        }
+    } else {
+        if (trig) t->service_power_count = trig;
+        if (t->service_power_count) {
+            t->service_power_count--;
+            t->service_led &= ~3u;
+        }
     }
 }
 

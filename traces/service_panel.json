@@ -1,78 +1,78 @@
 {
- "format": "td3-base golden trace v1",
- "scenario": "service_panel",
- "description": "Mode/edit-command trace: pattern editing, saving and storage operations",
- "units_per_ms": 2,
- "led_flash_mask": "0xffffff",
- "time_tolerance": 64,
- "led_time_tolerance": 64,
- "cv_value_tolerance": 0,
- "script": "service_panel.script",
- "timer14_period": 16800,
- "timer14_phase_cycles": 0,
- "scan_phase_cycles": 0,
- "unit_cycles": 84000,
- "initial": {
-  "led": "0x7fffff",
-  "cv": "0x20cf",
-  "gate": 0,
-  "accent": 0,
-  "slide": 0,
-  "eeprom": "a46f3e02d87f48333b7955ea0f666ced51e492b0481bb79e2816801014c9aa9f"
- },
- "events": [
-  {
-   "u": 56,
-   "led": "0x7ffffe"
+  "format": "td3-base golden trace v1",
+  "scenario": "service_panel",
+  "description": "Mode/edit-command trace: pattern editing, saving and storage operations",
+  "units_per_ms": 2,
+  "led_flash_mask": "0x0",
+  "time_tolerance": 64,
+  "led_time_tolerance": 64,
+  "cv_value_tolerance": 0,
+  "script": "service_panel.script",
+  "timer14_period": 16800,
+  "timer14_phase_cycles": 0,
+  "scan_phase_cycles": 0,
+  "unit_cycles": 84000,
+  "initial": {
+    "led": "0x7fffff",
+    "cv": "0x20cf",
+    "gate": 0,
+    "accent": 0,
+    "slide": 0,
+    "eeprom": "a46f3e02d87f48333b7955ea0f666ced51e492b0481bb79e2816801014c9aa9f"
   },
-  {
-   "u": 226,
-   "led": "0x7ffffa"
+  "events": [
+    {
+      "u": 56,
+      "led": "0x7ffffe"
+    },
+    {
+      "u": 226,
+      "led": "0x7ffffa"
+    },
+    {
+      "u": 346,
+      "led": "0x7fffea"
+    },
+    {
+      "u": 466,
+      "led": "0x7ffdea"
+    },
+    {
+      "u": 586,
+      "led": "0x7ffdaa"
+    },
+    {
+      "u": 706,
+      "led": "0x7ffd8a"
+    },
+    {
+      "u": 776,
+      "led": "0x7ffd89"
+    },
+    {
+      "u": 896,
+      "led": "0x7ffd8b"
+    },
+    {
+      "u": 1326,
+      "led": "0x7ffd88"
+    },
+    {
+      "u": 1426,
+      "led": "0x7ffd8b"
+    },
+    {
+      "u": 1486,
+      "led": "0x7ffd88"
+    }
+  ],
+  "final": {
+    "led": "0x7ffd88",
+    "cv": "0x20cf",
+    "gate": 0,
+    "accent": 0,
+    "slide": 0,
+    "eeprom": "a46f3e02d87f48333b7955ea0f666ced51e492b0481bb79e2816801014c9aa9f"
   },
-  {
-   "u": 346,
-   "led": "0x7fffea"
-  },
-  {
-   "u": 466,
-   "led": "0x7ffdea"
-  },
-  {
-   "u": 586,
-   "led": "0x7ffdaa"
-  },
-  {
-   "u": 706,
-   "led": "0x7ffd8a"
-  },
-  {
-   "u": 776,
-   "led": "0x7ffd89"
-  },
-  {
-   "u": 896,
-   "led": "0x7ffd8b"
-  },
-  {
-   "u": 1326,
-   "led": "0x7ffd88"
-  },
-  {
-   "u": 1426,
-   "led": "0x7ffd8b"
-  },
-  {
-   "u": 1486,
-   "led": "0x7ffd88"
-  }
- ],
- "final": {
-  "led": "0x7ffd88",
-  "cv": "0x20cf",
-  "gate": 0,
-  "accent": 0,
-  "slide": 0,
-  "eeprom": "a46f3e02d87f48333b7955ea0f666ced51e492b0481bb79e2816801014c9aa9f"
- },
- "eeprom": "eeprom_service_panel.bin"
+  "eeprom": "eeprom_service_panel.bin"
 }
