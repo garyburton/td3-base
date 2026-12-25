@@ -21,4 +21,6 @@ for name in edit_pitch edit_ops tap_write track_write track_play settings_channe
   fi
 done
 "$ROOT/build/boot_init" || status=1
+"$ROOT/build.sh" --web >/dev/null
+node "$ROOT/tools/web_smoke.mjs" || status=1
 exit $status
