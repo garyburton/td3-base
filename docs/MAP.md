@@ -199,6 +199,25 @@ slice 5 below.
   is correct. Remaining: MO descriptor selection, invalid-request NACK details, `0x78` write via
   real endpoint packets (class path already parity-tested via ring), then non-USB slices.
 
+- slice 12 (USB class-control + endpoint pattern write): EP0 class callback (`core+0x110`,
+  `FUN_080060b4`) handles interface-recipient GET_DESCRIPTOR: type `0x21` returns 58-byte blob
+  at flash `0x800d750` (starts AC header, truncated config slice), any other type returns 58-byte
+  blob at flash `0x800d747` (config slice from interface0 descriptor), both capped to wLength.
+  GET_INTERFACE (`0x800ca3c`) and SET_INTERFACE (`0x800d16c`) tail-call the class callback:
+  GET returns 1 byte alt state at `0x200000b4`, SET alt0 writes 0; SET alt!=0 calls
+  `FUN_0800c68c` (stall both EP0 directions via `FUN_0800c870` STALL bit21 + reset EP0 TSIZ).
+  Unsupported standard descriptor type (`>3`) also stalls both; vendor requests stall one
+  direction via `d174`->`c870(bm&0x80)`. Port adds `usb_alt`/`usb_stalled` fields, class blobs,
+  `td3_usb_control()` recipient handling; script action `uctrl <8 setup bytes>` in recorder and
+  runner. Trace `usb_ctrl` (305 events): class 0x21 blob 58B, class non-0x21 blob 58B,
+  GET_INTERFACE 00, SET_INTERFACE alt0, GET_INTERFACE 00 — exact. Trace `usb_ep3` (367 events):
+  host sends 0x78 write in 64/64/36-byte OUT chunks on EP2 -> 16-byte ACK on EP1; then 0x77
+  read-back -> 164-byte reply; EEPROM hash exact. TD-3-MO descriptor/string set: second device
+  desc at flash `0x800d72c` (PID 0x1265) and second string set in RAM `0x200000d4`/strings at
+  `0x2000006c..` exist, but no code reference in this image selects them (core+0xfc/+0x104 point
+  normal set); selection mechanism unverified.
+  Remaining USB: MO variant selection, STALL timing/trace validation, then non-USB slices.
+
 Trace method notes: golden traces from a mid-run snapshot carry the stock's tick phases.
 `play_long.phases` / `play_up.phases` supply the port's scan-tick and TIMER14 phase alignment
 (`scan_phase_cycles` is a within-bin hint, calibrated so glide samples match; `timer14_phase_cycles`

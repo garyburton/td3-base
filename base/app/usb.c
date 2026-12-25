@@ -41,6 +41,22 @@ static const uint8_t usb_str3[24] = {
     'V', 0, '1', 0, '.', 0, '0', 0, '.', 0, '0', 0,
 };
 
+/* Class callback GET_DESCRIPTOR blobs (58 bytes each, stock flash slices). */
+static const uint8_t usb_class_alt[58] = {
+    0x09, 0x04, 0x00, 0x00, 0x00, 0x01, 0x01, 0x00, 0x00, 0x09, 0x24, 0x01,
+    0x00, 0x01, 0x09, 0x00, 0x01, 0x01, 0x09, 0x04, 0x01, 0x00, 0x02, 0x01,
+    0x03, 0x00, 0x00, 0x07, 0x24, 0x01, 0x00, 0x01, 0x41, 0x00, 0x06, 0x24,
+    0x02, 0x01, 0x01, 0x00, 0x06, 0x24, 0x02, 0x02, 0x02, 0x00, 0x09, 0x24,
+    0x03, 0x01, 0x03, 0x01, 0x02, 0x01, 0x00, 0x09, 0x24, 0x03,
+};
+static const uint8_t usb_class_21[58] = {
+    0x09, 0x24, 0x01, 0x00, 0x01, 0x09, 0x00, 0x01, 0x01, 0x09, 0x04, 0x01,
+    0x00, 0x02, 0x01, 0x03, 0x00, 0x00, 0x07, 0x24, 0x01, 0x00, 0x01, 0x41,
+    0x00, 0x06, 0x24, 0x02, 0x01, 0x01, 0x00, 0x06, 0x24, 0x02, 0x02, 0x02,
+    0x00, 0x09, 0x24, 0x03, 0x01, 0x03, 0x01, 0x02, 0x01, 0x00, 0x09, 0x24,
+    0x03, 0x02, 0x04, 0x01, 0x01, 0x01, 0x00, 0x09, 0x05, 0x02,
+};
+
 static uint32_t usb_reply(td3_t *t, const uint8_t *p, uint32_t n, uint32_t wlen)
 {
     if (n > wlen) n = wlen;
@@ -58,6 +74,7 @@ uint32_t td3_usb_control(td3_t *t, const uint8_t setup[8])
     uint8_t b;
 
     if ((bm & 0x60u) != 0u) return 0; /* class/vendor requests not modeled here */
+    t->usb_stalled = 0;
     switch (req) {
     case 0: /* GET_STATUS */
         {
@@ -68,6 +85,10 @@ uint32_t td3_usb_control(td3_t *t, const uint8_t setup[8])
         t->usb_address = (uint8_t)(val & 0x7fu);
         return 0;
     case 6: /* GET_DESCRIPTOR */
+        if ((bm & 3u) == 1u) { /* interface recipient -> class callback */
+            return usb_reply(t, (val >> 8) == 0x21 ? usb_class_21 : usb_class_alt, 58, wlen);
+        }
+        if ((bm & 3u) != 0u) { t->usb_stalled = 1; return 0; }
         switch (val >> 8) {
         case 1:
             return usb_reply(t, usb_dev_desc, sizeof usb_dev_desc, wlen);
@@ -81,7 +102,7 @@ uint32_t td3_usb_control(td3_t *t, const uint8_t setup[8])
             case 3: return usb_reply(t, usb_str3, sizeof usb_str3, wlen);
             default: return 0;
             }
-        default: return 0;
+        default: t->usb_stalled = 1; return 0;
         }
     case 8: /* GET_CONFIGURATION */
         b = t->usb_config;
@@ -91,11 +112,14 @@ uint32_t td3_usb_control(td3_t *t, const uint8_t setup[8])
         t->usb_attached = (t->usb_config != 0) ? 1u : 0u;
         return 0;
     case 10: /* GET_INTERFACE */
-        b = 0;
+        b = t->usb_alt;
         return usb_reply(t, &b, 1, wlen);
     case 11: /* SET_INTERFACE */
+        if ((val & 0xffu) == 0u) { t->usb_alt = 0; return 0; }
+        t->usb_stalled = 1;
         return 0;
     default:
+        t->usb_stalled = 1;
         return 0;
     }
 }

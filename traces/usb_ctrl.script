@@ -1,0 +1,19 @@
+# usb_ctrl: class-control transfers through EP0 (interface-recipient descriptors, alt interface)
+init 1527 0x400 0x600
+usbenum
+wait 20
+# GET_DESCRIPTOR interface recipient, type 0x21
+uctrl 81 06 00 21 00 00 3a 00
+wait 20
+# GET_DESCRIPTOR interface recipient, type 0x02 (class callback default slice)
+uctrl 81 06 00 02 00 00 3a 00
+wait 20
+# GET_INTERFACE
+uctrl 81 0a 00 00 00 00 01 00
+wait 10
+# SET_INTERFACE alt 0
+uctrl 01 0b 00 00 00 00 00 00
+wait 10
+# GET_INTERFACE again
+uctrl 81 0a 00 00 00 00 01 00
+wait 10

@@ -42,6 +42,8 @@ pattern's LED) and are masked out by `tools/trace_diff.mjs`; all other bits must
 | `usb_enum.json` | host enumeration through DWC2-style USB controller + stock USB stack: device/config/string descriptors, SET_ADDRESS, SET_CONFIGURATION, GET_CONFIGURATION; 187/187 bytes exact (EP1 IN/EP2 OUT configured) |
 | `usb_ep.json` | USB MIDI end to end through controller endpoints: EP2 OUT notes + DIN soft-thru, EP2 OUT `0x1B` request + EP1 IN 16-byte ACK packet stream; 224/224 events exact |
 | `usb_ep2.json` | large USB-only replies through controller endpoints: EP2 OUT `0x77` → EP1 IN 164-byte reply and EP2 OUT `0x75` → EP1 IN 28-byte reply (64-byte chunking/busy-flag handshake); 379/379 events exact |
+| `usb_ep3.json` | `0x78` pattern write and `0x77` read-back through real EP2 OUT/EP1 IN (≤64-byte OUT chunks); ACK + 164-byte reply + EEPROM exact; 367/367 events |
+| `usb_ctrl.json` | EP0 class-control: interface-recipient GET_DESCRIPTOR `0x21`/other 58-byte blobs, GET_INTERFACE alt byte, SET_INTERFACE alt0; 305/305 events exact |
 | `edit_pitch.script`, `edit_ops.script`, `track_*.script`, `settings_*.script` | key/adc scripts shared by `emu/record_edit.mjs` and `tests/edit_run.c` |
 | `play_long.phases`, `play_up.phases`, `edit_*.phases`, `track_*.phases`, `settings_*.phases` | trace config for the runner: phase hints plus scenario/eeprom/script/mask/tolerances |
 | `boot_eeprom.bin/.json` | EEPROM contents after blank-EEPROM boot (defaults + 64 patterns) |
@@ -50,7 +52,7 @@ pattern's LED) and are masked out by `tools/trace_diff.mjs`; all other bits must
 | `eeprom_track_write.bin`, `eeprom_track_play.bin` | EEPROM after each track scenario |
 | `eeprom_settings_channel.bin`, `eeprom_settings_sync.bin`, `eeprom_settings_sync_select.bin` | EEPROM after each settings scenario |
 | `eeprom_midi_notes.bin`, `eeprom_midi_sysex.bin`, `eeprom_midi_sync.bin`, `eeprom_midi_key_start.bin` | EEPROM after each MIDI scenario |
-| `eeprom_usb_notes.bin`, `eeprom_usb_sysex.bin`, `eeprom_usb_pattern.bin`, `eeprom_usb_enum.bin`, `eeprom_usb_ep.bin`, `eeprom_usb_ep2.bin` | EEPROM after each USB-MIDI scenario |
+| `eeprom_usb_notes.bin`, `eeprom_usb_sysex.bin`, `eeprom_usb_pattern.bin`, `eeprom_usb_enum.bin`, `eeprom_usb_ep.bin`, `eeprom_usb_ep2.bin`, `eeprom_usb_ep3.bin`, `eeprom_usb_ctrl.bin` | EEPROM after each USB scenario |
 
 Event traces (`play_pattern`, `play_long`, `play_up`): `press_events` cover the 250-unit key
 hold, `run_events` the units after release (offset by `press_units` when merged). The differ
