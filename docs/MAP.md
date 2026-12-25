@@ -362,7 +362,7 @@ pattern-LED blink) are dropped by the differ; CV tolerance is 0 on both extended
 | 1.3.7 | role | target | status |
 |---|---|---|---|
 | `0x08004910/492C/4994/49EC` etc. | bit-banged I2C master on PB10 SCL (0x400) / PB11 SDA (0x800), 24C512-style 16-bit address | `base/device/eeprom.c` | todo |
-| boot blank-EEPROM init | defaults at `0x3080` (`A5 00 00 0C 02 02 FF 00 01 60 02 00`) + fills 64 patterns with random data | `base/app/storage.c` | parity: `boot_eeprom.bin` |
+| boot blank-EEPROM init | defaults at `0x3080` (`A5 00 00 0C 02 02 FF 00 01 60 02 00`) + fills 64 patterns with deterministic random data (stock uses SysTick entropy) | `base/app/boot.c` | parity: `boot_init` (defaults/layout/validity) |
 | layout | patterns 0x0000–0x0FFF (64 B each), tracks 0x1000–0x16FF, Poly Chain 0x3000, settings 0x3080, calibration 0x3100/0x3180 | `base/app/storage.c` | todo |
 
 ## UI / panel behaviour

@@ -272,6 +272,7 @@ typedef struct td3 {
 uint16_t td3_decode_bpm(uint32_t v);
 uint8_t  td3_decode_group(uint32_t v);
 uint8_t  td3_decode_mode(uint32_t v);
+int      td3_boot_init_eeprom(uint8_t *eeprom, size_t len, uint32_t seed);
 
 /* pitch.c */
 int      td3_key_to_semitone(uint8_t key_id); /* 4..16 -> 0..12, else -1 */

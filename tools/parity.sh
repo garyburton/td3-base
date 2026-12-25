@@ -20,4 +20,5 @@ for name in edit_pitch edit_ops tap_write track_write track_play settings_channe
     node "$ROOT/tools/trace_diff.mjs" "$ROOT/traces/$name.json" "$ROOT/build/$name.json" || status=1
   fi
 done
+"$ROOT/build/boot_init" || status=1
 exit $status

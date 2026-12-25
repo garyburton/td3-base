@@ -1495,6 +1495,7 @@ void td3_init(td3_t *t, const td3_io_t *io, uint8_t *eeprom, size_t eeprom_len)
     if (io) t->io = *io;
     t->eeprom = eeprom;
     t->eeprom_len = eeprom_len;
+    if (eeprom && eeprom_len) (void)td3_boot_init_eeprom(eeprom, eeprom_len, 0x13579bdfu);
     t->mode = TD3_MODE_TRACK_WRITE;
     t->bpm = 120;
     t->midi_pb = 0x2000u;
@@ -1961,8 +1962,6 @@ static void ui_command(td3_t *t, uint8_t id)
                 }
             } else {
                 if (t->mode >= TD3_MODE_PATTERN_PLAY) t->slot_enabled = 0;
-                uint64_t bt = t->blink_toggle_at;
-                int bb = t->seq.blink_bit;
                 if (t->mode == TD3_MODE_TRACK_PLAY) t->edit_blink_phase = 0;
                 seq_stop(t);
                 if (t->mode == TD3_MODE_TRACK_WRITE) {
