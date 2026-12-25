@@ -1,0 +1,9 @@
+scan_phase_cycles 0
+timer14_phase_cycles 0
+scenario led_settings
+script led_settings.script
+eeprom_out eeprom_led_settings.bin
+led_flash_mask 0x0
+time_tolerance 64
+led_time_tolerance 64
+cv_value_tolerance 0

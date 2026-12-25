@@ -1,0 +1,15 @@
+# led_settings: unmasked FUNCTION+CH channel page LED and digit updates.
+init 1527 0xe00 0x600
+wait 40
+down 3
+down 10
+wait 100
+up 3
+up 10
+wait 60
+key 4 80 60
+key 6 80 60
+key 21 80 60
+key 4 80 60
+key 15 80 60
+wait 60

@@ -317,6 +317,12 @@ slice 5 below.
   `led_seed_until` checked on the 5 ms scan tick, cleared when entering PITCH/TIME or
   returning via FUNCTION. Trace `led_blink` (2 events, 1100 units) matches exactly.
 
+- slice 24 (settings page LEDs/timing): FUNCTION+CH opens out-channel page LED `0x410043`;
+  white digit keys apply on **release** (not press), channel 12 gives `0x510043`; SLIDE switches
+  to in-channel page `0x410023` on press; channel 17 gives `0x410823`. Port adds
+  `settings_is_digit_key` and defers digit handling to key release. Trace `led_settings`
+  (4 events, 960 units, unmasked) matches exactly.
+
 Trace method notes: golden traces from a mid-run snapshot carry the stock's tick phases.
 `play_long.phases` / `play_up.phases` supply the port's scan-tick and TIMER14 phase alignment
 (`scan_phase_cycles` is a within-bin hint, calibrated so glide samples match; `timer14_phase_cycles`

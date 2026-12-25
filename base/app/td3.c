@@ -432,6 +432,11 @@ static void settings_channel_digit(td3_t *t, uint8_t digit)
 
 /* Returns 1 when the key was consumed by the settings page, 0 after closing it
  * (the caller then lets the key do its usual job, matching stock M64). */
+static int settings_is_digit_key(uint8_t id)
+{
+    return key_to_slot(id) != 0xff || id == TD3_KEY_DOWN || id == TD3_KEY_UP;
+}
+
 static int settings_handle_key(td3_t *t, uint8_t id)
 {
     if (!t->settings_ui) return 0;
@@ -1669,7 +1674,10 @@ static void ui_press(td3_t *t, uint8_t id)
         if (id == TD3_KEY_WRITE_NEXT) seq_tap_press(t);
         return;
     }
-    if (t->settings_ui && settings_handle_key(t, id)) return;
+    if (t->settings_ui) {
+        if (settings_is_digit_key(id)) return; /* digits apply on key release (stock) */
+        if (settings_handle_key(t, id)) return;
+    }
     switch (id) {
     case TD3_KEY_PITCH_MODE:
         if (t->mode == TD3_MODE_PATTERN_WRITE) {
@@ -1910,6 +1918,10 @@ void td3_key_raw(td3_t *t, uint8_t id, uint8_t down)
         t->key_down[id] = 0;
         t->key_state[id] = 0;
         t->key_cd[id] = 0;
+        if (t->settings_ui && settings_is_digit_key(id)) {
+            (void)settings_handle_key(t, id);
+            return;
+        }
         if (id == TD3_KEY_WRITE_NEXT && t->seq.tap_mode) {
             /* End the tapped note; gate was on while WRITE/NEXT was held. */
             t->edit_armed = 0;
