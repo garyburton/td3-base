@@ -1089,6 +1089,197 @@ void td3_midi_rx(td3_t *t, const uint8_t *bytes, uint32_t n)
     }
 }
 
+/* ---------------------------------------------------------- USB MIDI class */
+static void usb_send_packet(td3_t *t, const uint8_t p[4])
+{
+    if (!t->usb_attached) return;
+    if (!t->io.usb_out) return;
+    for (int i = 0; i < 4; i++) t->io.usb_out(t->io.ctx, p[i]);
+}
+
+/* FUN_08006868: raw MIDI -> USB-MIDI 4-byte event packets (SysEx chunks). */
+static void usb_send_raw_sysex(td3_t *t, const uint8_t *raw, uint32_t len)
+{
+    for (uint32_t i = 0; i < len; i += 3) {
+        uint32_t n = len - i;
+        if (n > 3) n = 3;
+        uint8_t p[4];
+        p[0] = (uint8_t)((i + 3u >= len) ? (4u + n) : 4u);
+        p[1] = raw[i];
+        p[2] = (n > 1) ? raw[i + 1] : 0;
+        p[3] = (n > 2) ? raw[i + 2] : 0;
+        usb_send_packet(t, p);
+    }
+}
+
+static void usb_send_ack(td3_t *t)
+{
+    static const uint8_t ack[11] = {
+        0xf0, 0x00, 0x20, 0x32, 0x00, 0x01, 0x0a, 0x01, 0x00, 0x00, 0xf7
+    };
+    usb_send_raw_sysex(t, ack, sizeof ack);
+}
+
+static void usb_send_settings_reply(td3_t *t)
+{
+    uint8_t raw[19];
+    static const uint8_t hdr[8] = { 0xf0, 0x00, 0x20, 0x32, 0x00, 0x01, 0x0a, 0x76 };
+    memcpy(raw, hdr, 8);
+    raw[8] = t->settings[2];   /* MIDI out channel */
+    raw[9] = t->settings[1];   /* MIDI in channel / 16 omni */
+    raw[10] = t->settings[3];
+    raw[11] = t->settings[4];
+    raw[12] = t->settings[5];
+    raw[13] = t->settings[7];
+    raw[14] = t->settings[8];
+    raw[15] = t->settings[10]; /* clock rate */
+    raw[16] = t->settings[11]; /* clock source */
+    raw[17] = 0x60;            /* MIDI velocity accent threshold */
+    raw[18] = 0xf7;
+    usb_send_raw_sysex(t, raw, sizeof raw);
+}
+
+static void usb_send_pattern_reply(td3_t *t, uint8_t section, uint8_t patnum)
+{
+    uint8_t raw[123];
+    static const uint8_t hdr[8] = { 0xf0, 0x00, 0x20, 0x32, 0x00, 0x01, 0x0a, 0x78 };
+    memcpy(raw, hdr, 8);
+    raw[8] = section;
+    raw[9] = patnum;
+    uint32_t block = (uint32_t)section * 16u + (patnum < 8u ? patnum : patnum);
+    uint32_t off = block * 0x40u;
+    for (uint32_t i = 0; i < 0x38u; i++) {
+        uint8_t v = (t->eeprom && off + i < t->eeprom_len) ? t->eeprom[off + i] : 0;
+        raw[10 + 2 * i] = (uint8_t)(v >> 4);
+        raw[11 + 2 * i] = (uint8_t)(v & 0x0fu);
+    }
+    raw[122] = 0xf7;
+    usb_send_raw_sysex(t, raw, 123); /* 8 header + 2 params + 112 nibbles + F7 */
+}
+
+static void usb_handle_sysex(td3_t *t, const uint8_t *raw, uint32_t len)
+{
+    static const uint8_t hdr[7] = { 0xf0, 0x00, 0x20, 0x32, 0x00, 0x01, 0x0a };
+    if (len < 8) return;
+    for (int i = 0; i < 7; i++) if (raw[i] != hdr[i]) return;
+    uint8_t cmd = raw[7];
+    switch (cmd) {
+    case 0x1b:
+        if (len >= 9 && raw[8] < 4u) {
+            settings_write(t, 11, raw[8]);
+            usb_send_ack(t);
+        }
+        break;
+    case 0x1a:
+        if (len >= 9 && raw[8] < 4u) {
+            settings_write(t, 10, raw[8]);
+            usb_send_ack(t);
+        }
+        break;
+    case 0x0e:
+        if (len >= 11 && raw[9] < 16u && raw[10] < 17u) {
+            settings_write(t, 2, raw[9]);
+            settings_write(t, 1, raw[10]);
+            usb_send_ack(t);
+        }
+        t->midi_sysex_echo_block = 1;
+        return;
+    case 0x75:
+        usb_send_settings_reply(t);
+        t->midi_sysex_echo_block = 1;
+        return;
+    case 0x77:
+        if (len >= 10 && raw[8] < 4u && raw[9] < 16u) {
+            usb_send_pattern_reply(t, raw[8], raw[9]);
+        }
+        t->midi_sysex_echo_block = 1;
+        return;
+    case 0x78:
+        if (len >= 122 && raw[8] < 4u && raw[9] < 16u) {
+            uint32_t block = (uint32_t)raw[8] * 16u + raw[9];
+            uint32_t off = block * 0x40u;
+            uint8_t pat[0x38];
+            for (uint32_t i = 0; i < 0x38u; i++)
+                pat[i] = (uint8_t)((raw[10 + 2 * i] << 4) | (raw[11 + 2 * i] & 0x0fu));
+            /* FUN_08006f10 sanity pass before save. */
+            if (pat[0x31] > 1u) pat[0x31] = 0;
+            if (pat[0x32] == 0u || pat[0x32] > 0x10u) pat[0x32] = 0x10;
+            for (uint32_t i = 0; i < 16u; i++) {
+                uint8_t n = pat[1 + i] & 0x7fu;
+                if ((uint8_t)(n - 0x0cu) > 0x24u) pat[1 + i] = 0x18;
+                if (pat[0x11 + i] > 1u) pat[0x11 + i] = 0;
+                if (pat[0x21 + i] > 1u) pat[0x21 + i] = 0;
+            }
+            if (t->eeprom && off + sizeof pat <= t->eeprom_len)
+                memcpy(t->eeprom + off, pat, sizeof pat);
+            usb_send_ack(t);
+        }
+        t->midi_sysex_echo_block = 1;
+        return;
+    default:
+        t->midi_sysex_echo_block = 1;
+        return;
+    }
+}
+
+static void usb_schedule_din(td3_t *t, const uint8_t *raw, uint32_t len)
+{
+    if (len > sizeof t->usb_din_pending) len = sizeof t->usb_din_pending;
+    memcpy(t->usb_din_pending, raw, len);
+    t->usb_din_len = (uint16_t)len;
+    t->usb_din_due = t->now + TD3_USB_DIN_DELAY_CYCLES;
+}
+
+static void usb_handle_channel(td3_t *t, const uint8_t *raw, uint32_t len)
+{
+    midi_handle_channel(t, raw, len);
+    if (!t->midi_sysex_echo_block)
+        midi_send_echo(t, raw, len); /* USB -> DIN OUT forward (FUN_08009dd4) */
+}
+
+void td3_usb_attach(td3_t *t)
+{
+    t->usb_attached = 1;
+}
+
+/* USB-MIDI event packet stream -> raw MIDI -> class handler (param_3 = 0). */
+void td3_usb_midi_rx(td3_t *t, const uint8_t *packets, uint32_t n)
+{
+    static const uint8_t plen[16] = { 0, 0, 2, 3, 3, 1, 2, 3, 3, 3, 3, 3, 2, 2, 3, 1 };
+    for (uint32_t i = 0; i + 3 < n; i += 4) {
+        const uint8_t *p = packets + i;
+        uint8_t cin = p[0] & 0x0fu;
+        if (cin == 0x4u) {
+            if (p[1] == 0xf0u) t->usb_rx_raw_len = 0;
+            for (int k = 1; k <= 3; k++)
+                if (t->usb_rx_raw_len < sizeof t->usb_rx_raw)
+                    t->usb_rx_raw[t->usb_rx_raw_len++] = p[k];
+            continue;
+        }
+        if (cin == 0x5u || cin == 0x6u || cin == 0x7u) {
+            int k = (cin == 0x5u) ? 1 : (cin == 0x6u ? 2 : 3);
+            for (int j = 1; j <= k; j++)
+                if (t->usb_rx_raw_len < sizeof t->usb_rx_raw)
+                    t->usb_rx_raw[t->usb_rx_raw_len++] = p[j];
+            usb_handle_sysex(t, t->usb_rx_raw, t->usb_rx_raw_len);
+            if (!t->midi_sysex_echo_block)
+                usb_schedule_din(t, t->usb_rx_raw, t->usb_rx_raw_len);
+            t->usb_rx_raw_len = 0;
+            continue;
+        }
+        uint8_t len = plen[cin];
+        if (!len) continue;
+        uint8_t raw[3];
+        for (int j = 0; j < len; j++) raw[j] = p[1 + j];
+        if (cin >= 0x8u) {
+            usb_handle_channel(t, raw, len);
+        } else {
+            /* CIN 2/3/F system messages: forward to DIN when not blocked. */
+            if (!t->midi_sysex_echo_block) midi_send_echo(t, raw, len);
+        }
+    }
+}
+
 /* --------------------------------------------------------------- lifecycle */
 
 void td3_init(td3_t *t, const td3_io_t *io, uint8_t *eeprom, size_t eeprom_len)
@@ -1603,6 +1794,12 @@ void td3_run_cycles(td3_t *t, uint64_t cycles)
             publish_gate(t);
             continue;
         }
+        if (t->usb_din_len && t->usb_din_due <= t->now) {
+            uint16_t n = t->usb_din_len;
+            t->usb_din_len = 0;
+            midi_send_echo(t, t->usb_din_pending, n);
+            continue;
+        }
         if (t->seq.f8_due && t->seq.f8_due <= t->now) {
             t->seq.f8_due = 0;
             drain_clock(t);
@@ -1638,6 +1835,7 @@ void td3_run_cycles(td3_t *t, uint64_t cycles)
         uint64_t next = end;
         if (t->settings_ui && t->settings_until < next) next = t->settings_until;
         if (t->midi_gate_pending && t->midi_gate_due < next) next = t->midi_gate_due;
+        if (t->usb_din_len && t->usb_din_due < next) next = t->usb_din_due;
         if (t->seq.f8_due && t->seq.f8_due < next) next = t->seq.f8_due;
         if (t->start_pending && t->start_pending_at < next) next = t->start_pending_at;
         if (t->next_scan && t->next_scan < next) next = t->next_scan;

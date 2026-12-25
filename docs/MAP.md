@@ -121,6 +121,31 @@ slice 5 below.
   EEPROM byte-exact). Remaining MIDI gaps: USB MIDI device (settings replies/0x77/0x78 patterns),
   PITCH-mode MIDI note encoding detail, CC/pitch-bend handling, TRIG sync input, MIDI clock rate.
 
+- slice 8 (USB MIDI class + USB-only SysEx): stock class RX path is a 1024-byte ring at
+  `0x20000724` with u32 read/write indices at `0x20000324/0x20000328`; main loop `FUN_08009e1c`
+  drains 4-byte USB-MIDI packets, `FUN_0800aa40` decodes CIN→raw MIDI into `0x200005CC+0xC`,
+  `FUN_08009fa8` runs `FUN_080061f0(...,0)` (channel/notes) or `FUN_0800a148(...,0)` (SysEx).
+  TX `FUN_080099c0` packetizes via `FUN_08006868` into `0x200006E4` and writes IN endpoint
+  length to `0x50000930`; board model captures USB TX there. The emulator injects USB packets
+  with `usbMidiRx()` and marks the USB middleware configured with `usbAttach()` (core state
+  byte +0xd = 3) — controller hardware/enumeration is still bypassed. Port implements the
+  USB-MIDI packet decoder, raw-MIDI handler (`td3_usb_midi_rx`, `td3_usb_attach`), USB→DIN
+  forwarding (channel messages immediate; SysEx after 7-unit handler delay; suppressed once
+  stock flag `0x20000504` is set), and USB-only SysEx:
+  - `1B <src>` / `1A <rate>`: settings EEPROM write + USB ACK `F0 00 20 32 00 01 0A 01 00 00 F7`
+    + raw SysEx forwarded to DIN.
+  - `0E 00 <out> <in>`: channels EEPROM write + ACK, sets echo/forward block flag (no DIN).
+  - `75`: reply `F0 00 20 32 00 01 0A 76 <out> <in> <s3> <s4> <s5> <s7> <s8> <rate> <src> 60 F7`
+    (raw 19 bytes → 7 USB packets), suppresses forward.
+  - `77 <section0..3> <pattern0..15>`: replies 123-byte raw `F0..0A 78 <sec> <pat> <112 nibble
+    bytes> F7` from EEPROM block `section*16+pat` at stride 0x40; does not change working pattern.
+  - `78 <section> <pat> <112 nibble bytes>`: decodes 56 bytes, applies `FUN_08006f10` sanity
+    (triplet flag >1→0, steps 0 or >0x10→0x10, pitch outside 0x0C..0x30→0x18, accent/slide >1→0),
+    writes EEPROM block, sends ACK.
+  Traces `usb_notes` (20), `usb_sysex` (96), `usb_pattern` (508) are event-exact and EEPROM
+  byte-exact. Remaining: real USB device controller/enumeration + USB audio/MIDI descriptors,
+  USB realtime clock/transport, invalid-request NACK details.
+
 Trace method notes: golden traces from a mid-run snapshot carry the stock's tick phases.
 `play_long.phases` / `play_up.phases` supply the port's scan-tick and TIMER14 phase alignment
 (`scan_phase_cycles` is a within-bin hint, calibrated so glide samples match; `timer14_phase_cycles`

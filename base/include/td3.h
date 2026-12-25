@@ -74,6 +74,8 @@ enum { TD3_SECTION_A = 0, TD3_SECTION_B = 1 };
 /* Live MIDI note gate is held off until 22 ms after the previous note-off. */
 #define TD3_MIDI_NOTE_GAP_CYCLES ((uint64_t)TD3_CPU_HZ * 22u / 1000u)
 #define TD3_MIDI_SYSEX_MAX 128u
+/* USB SysEx forwarding to DIN lands ~7 trace units (3.5 ms) after the handler. */
+#define TD3_USB_DIN_DELAY_CYCLES ((uint64_t)TD3_CPU_HZ * 7u / 2000u)
 
 /* TIMER14 glide tick: PSC 0, CAR 0x419F (100 us, 5 ticks per trace unit) */
 #define TD3_T14_CYCLES 16800u
@@ -99,6 +101,7 @@ typedef struct {
     void (*accent)(void *ctx, uint8_t on);     /* logical 1 = accented (PB3 low) */
     void (*slide)(void *ctx, uint8_t on);      /* PA3 */
     void (*midi_out)(void *ctx, uint8_t byte); /* USART0 DATA */
+    void (*usb_out)(void *ctx, uint8_t byte);  /* USB MIDI IN endpoint packet bytes */
 } td3_io_t;
 
 /* Sequencer state (mirrors the stock player struct at 0x20000418; docs/MAP.md). */
@@ -206,6 +209,14 @@ typedef struct td3 {
     uint8_t ext_state;                /* 0 stopped, 1 FA-armed, 2 external clock running */
     uint8_t ext_key_armed;            /* START key armed, waiting for first F8 (pre-roll) */
 
+    /* USB MIDI class logging (packets assumed delivered by a configured device) */
+    uint8_t usb_attached;
+    uint8_t usb_rx_raw[256];          /* raw MIDI bytes accumulated from USB-MIDI packets */
+    uint16_t usb_rx_raw_len;
+    uint8_t usb_din_pending[256];     /* raw SysEx owed to DIN OUT after handler delay */
+    uint16_t usb_din_len;
+    uint64_t usb_din_due;
+
     td3_seq_t seq;
 
     uint16_t cv;
@@ -227,6 +238,8 @@ void td3_init(td3_t *t, const td3_io_t *io, uint8_t *eeprom, size_t eeprom_len);
 void td3_set_adc(td3_t *t, uint8_t ch, uint32_t value);
 void td3_key_raw(td3_t *t, uint8_t id, uint8_t down); /* debounced matrix event */
 void td3_midi_rx(td3_t *t, const uint8_t *bytes, uint32_t n); /* DIN MIDI IN bytes */
+void td3_usb_attach(td3_t *t);                                /* host has configured USB MIDI */
+void td3_usb_midi_rx(td3_t *t, const uint8_t *packets, uint32_t n); /* USB-MIDI event packets */
 void td3_run_cycles(td3_t *t, uint64_t cycles);
 
 #endif /* TD3_H */

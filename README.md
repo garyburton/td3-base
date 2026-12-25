@@ -5,7 +5,7 @@ official 1.3.7 image) with **1:1 functional parity**, intended as the TD-3 equiv
 `fm1-base`: a reusable base layer that custom firmwares build on (as a git submodule) and that
 also compiles for the browser (WASM + AudioWorklet), like the fm1 web emulator.
 
-Status: **slices 1–7 done (host, parity)** — the C port reproduces all golden traces recorded
+Status: **slices 1–8 done (host, parity)** — the C port reproduces all golden traces recorded
 from the stock 1.3.7 firmware via `tools/parity.sh`:
 - `panel_pitch`: knob decoders, key→note mapping, pitch CV formula, PITCH/TIME/FUNCTION modes,
   octave modifiers, section A/B, LED composition (15/15 checkpoints).
@@ -41,10 +41,15 @@ from the stock 1.3.7 firmware via `tools/parity.sh`:
   transport (FA arm, first F8 start, FC stop, FB continue, local START-key pre-roll). All
   non-LED events exact (`midi_notes` 66/66, `midi_sysex` 20/20, `midi_sync` 65/65,
   `midi_key_start` 34/34), EEPROM byte-exact.
+- `usb_notes` + `usb_sysex` + `usb_pattern`: USB-MIDI class path (USART-independent): USB event
+  packet decode/encode, USB notes/off + live voice + USB→DIN forward, USB-only settings writes
+  (`0x1B`/`0x1A`/`0x0E`) with ACK packet streams, settings read `0x75` → `0x76` reply,
+  pattern read `0x77` → `0x78` 123-byte reply and pattern write `0x78` with firmware sanity
+  pass + ACK + EEPROM write-back. 20/20, 96/96 and 508/508 events exact; EEPROM byte-exact.
 
-Next slices: USB MIDI (device model + USB-only `0x77/0x78/0x75` pattern/settings reads),
-calibration/service modes, boot/EEPROM init slice, LED display refresh/page timing, tap write,
-then device HAL (GD32 + web WASM/AudioWorklet).
+Next slices: USB device controller/enumeration hardware model (the USB class work above assumes
+a configured host boundary), calibration/service modes, boot/EEPROM init slice, LED display
+refresh/page timing, tap write, then device HAL (GD32 + web WASM/AudioWorklet).
 
 ## Layout (planned, mirroring fm1-base)
 

@@ -21,11 +21,13 @@
 #define MAX_ACT 256
 
 typedef struct { uint16_t cv; uint32_t led; uint8_t gate, accent, slide; } snap_t;
-typedef struct { char op[16]; long a, b, c; uint8_t rx[32]; uint8_t nrx; } act_t;
+typedef struct { char op[16]; long a, b, c; uint8_t rx[256]; uint16_t nrx; } act_t;
 
 static snap_t g_cur;
 static uint8_t g_midi[256];
 static int g_midi_n;
+static uint8_t g_usb[2048];
+static int g_usb_n;
 static td3_t g_t;
 static uint8_t g_ee[65536];
 static char g_ee_sha[65];
@@ -36,6 +38,7 @@ static void io_gate(void *ctx, uint8_t on) { (void)ctx; g_cur.gate = on; }
 static void io_accent(void *ctx, uint8_t on) { (void)ctx; g_cur.accent = on; }
 static void io_slide(void *ctx, uint8_t on) { (void)ctx; g_cur.slide = on; }
 static void io_midi(void *ctx, uint8_t b) { (void)ctx; if (g_midi_n < (int)sizeof g_midi) g_midi[g_midi_n++] = b; }
+static void io_usb(void *ctx, uint8_t b) { (void)ctx; if (g_usb_n < (int)sizeof g_usb) g_usb[g_usb_n++] = b; }
 
 typedef struct { int u; int kind; uint32_t val; } ev_t;
 static ev_t g_ev[MAX_EV];
@@ -62,6 +65,8 @@ static void emit_changes(int u)
     }
     for (int k = 0; k < g_midi_n; k++) add_ev(u, 5, g_midi[k]);
     g_midi_n = 0;
+    for (int k = 0; k < g_usb_n; k++) add_ev(u, 6, g_usb[k]);
+    g_usb_n = 0;
     g_prev = c;
     g_prev_valid = 1;
 }
@@ -93,7 +98,8 @@ static void emit_events(FILE *o, const ev_t *ev, int n)
         case 2: fprintf(o, "  { \"u\": %d, \"accent\": %u }%s\n", e->u, e->val, tail); break;
         case 3: fprintf(o, "  { \"u\": %d, \"slide\": %u }%s\n", e->u, e->val, tail); break;
         case 4: fprintf(o, "  { \"u\": %d, \"led\": \"0x%x\" }%s\n", e->u, e->val, tail); break;
-        default: fprintf(o, "  { \"u\": %d, \"midi\": \"%02x\" }%s\n", e->u, e->val & 0xff, tail); break;
+        case 5: fprintf(o, "  { \"u\": %d, \"midi\": \"%02x\" }%s\n", e->u, e->val & 0xff, tail); break;
+        default: fprintf(o, "  { \"u\": %d, \"usb\": \"%02x\" }%s\n", e->u, e->val & 0xff, tail); break;
         }
     }
     fprintf(o, " ]");
@@ -115,7 +121,7 @@ int main(int argc, char **argv)
     char ee_file[128] = "";
     f = fopen(argv[2], "r");
     if (!f) { perror("script"); return 2; }
-    char line[256];
+    char line[4096];
     while (fgets(line, sizeof line, f)) {
         char *p = line;
         while (*p == ' ' || *p == '\t') p++;
@@ -127,9 +133,9 @@ int main(int argc, char **argv)
             continue;
         }
         act_t a; memset(&a, 0, sizeof a);
-        if (!strcmp(op, "rx")) {
-            strcpy(a.op, "rx");
-            char *q = p + 2;
+        if (!strcmp(op, "rx") || !strcmp(op, "urx")) {
+            strcpy(a.op, op);
+            char *q = p + strlen(op);
             while (*q) {
                 while (*q == ' ' || *q == '\t') q++;
                 if (!*q || *q == '\n' || *q == '#') break;
@@ -139,6 +145,11 @@ int main(int argc, char **argv)
                 if (a.nrx < sizeof a.rx) a.rx[a.nrx++] = (uint8_t)(v & 0xff);
                 q = endp;
             }
+            if (n_act < MAX_ACT) acts[n_act++] = a;
+            continue;
+        }
+        if (!strcmp(op, "usbcfg")) {
+            strcpy(a.op, "usbcfg");
             if (n_act < MAX_ACT) acts[n_act++] = a;
             continue;
         }
@@ -196,7 +207,7 @@ int main(int argc, char **argv)
     snprintf(g_ee_sha, sizeof g_ee_sha, "%s", init_sha);
 
     memset(&g_cur, 0, sizeof g_cur);
-    td3_io_t io = { 0, io_cv, io_led, io_gate, io_accent, io_slide, io_midi };
+    td3_io_t io = { 0, io_cv, io_led, io_gate, io_accent, io_slide, io_midi, io_usb };
     td3_init(&g_t, &io, g_ee, ee_len);
     if (init_ch[0] >= 0) td3_set_adc(&g_t, 0, (uint32_t)init_ch[0]);
     if (init_ch[1] >= 0) td3_set_adc(&g_t, 1, (uint32_t)init_ch[1]);
@@ -236,6 +247,10 @@ int main(int argc, char **argv)
             run_units((int)a->c);
         } else if (!strcmp(a->op, "rx")) {
             td3_midi_rx(&g_t, a->rx, a->nrx);
+        } else if (!strcmp(a->op, "urx")) {
+            td3_usb_midi_rx(&g_t, a->rx, a->nrx);
+        } else if (!strcmp(a->op, "usbcfg")) {
+            td3_usb_attach(&g_t);
         }
     }
     emit_changes(g_u);

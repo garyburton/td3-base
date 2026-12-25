@@ -1,0 +1,16 @@
+# usb_sysex: USB-only settings write ACKs, settings read reply, USB->DIN forwarding rules
+init 1527 0x400 0x600
+usbcfg
+wait 20
+# 1B source=MIDI: ACK + EEPROM + raw SysEx forwarded to DIN
+urx 04 f0 00 20 04 32 00 01 04 0a 1b 01 05 f7 00 00
+wait 80
+# 1A rate=48PPQ: ACK + EEPROM + forwarded
+urx 04 f0 00 20 04 32 00 01 04 0a 1a 03 05 f7 00 00
+wait 80
+# 0E out=11 in=omni: ACK + EEPROM, suppresses later USB->DIN forwarding
+urx 04 f0 00 20 04 32 00 01 04 0a 0e 00 07 0b 10 f7
+wait 80
+# 75 read settings: 0x76 reply packet stream, no DIN forward
+urx 04 f0 00 20 04 32 00 01 07 0a 75 f7
+wait 80

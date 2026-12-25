@@ -1,0 +1,14 @@
+# usb_notes: USB-MIDI class notes/off, live voice + USB->DIN forwarding
+init 1527 0x400 0x600
+usbcfg
+wait 20
+# USB Note On C4 velocity 100 (accent)
+urx 09 90 3c 64
+wait 60
+urx 08 80 3c 00
+wait 40
+# velocity 96 = no accent
+urx 09 90 3e 60
+wait 60
+urx 08 80 3e 00
+wait 40
