@@ -1,0 +1,20 @@
+# usb_ep2: large USB-only replies through controller endpoints (0x77 164-byte, 0x75 28-byte)
+init 1527 0x400 0x600
+usbenum
+wait 20
+# 0x77 read section 0 pattern 1 -> EP1 IN 164-byte reply
+uep 04 f0 00 20
+wait 1
+uep 04 32 00 01
+wait 1
+uep 04 0a 77 00
+wait 1
+uep 06 01 f7 00
+wait 150
+# 0x75 read settings -> EP1 IN 28-byte reply
+uep 04 f0 00 20
+wait 1
+uep 04 32 00 01
+wait 1
+uep 07 0a 75 f7
+wait 100

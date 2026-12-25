@@ -5,7 +5,7 @@ official 1.3.7 image) with **1:1 functional parity**, intended as the TD-3 equiv
 `fm1-base`: a reusable base layer that custom firmwares build on (as a git submodule) and that
 also compiles for the browser (WASM + AudioWorklet), like the fm1 web emulator.
 
-Status: **slices 1–10 done (host, parity)** — the C port reproduces all golden traces recorded
+Status: **slices 1–11 done (host, parity)** — the C port reproduces all golden traces recorded
 from the stock 1.3.7 firmware via `tools/parity.sh`:
 - `panel_pitch`: knob decoders, key→note mapping, pitch CV formula, PITCH/TIME/FUNCTION modes,
   octave modifiers, section A/B, LED composition (15/15 checkpoints).
@@ -55,9 +55,14 @@ from the stock 1.3.7 firmware via `tools/parity.sh`:
   RX-FIFO handler/class callback/ring path (note on/off + DIN soft-thru), and the USB `0x1B`
   request returns its 16-byte ACK packet stream on EP1 IN via FIFO fill/host drain; 224/224
   events exact (`uep` script action in recorder/runner).
+- `usb_ep2`: large USB-only replies through controller endpoints — 164-byte `0x77` pattern read
+  and 28-byte `0x75` settings read queued in 64-byte EP1 transfers (stock `FUN_080099c0`
+  chunking / class busy-flag handshake) and drained by the host; 379/379 events exact.
+  USB realtime FA/F8/FC was probed and is echo-only on stock (no transport), even with MIDI
+  clock source set.
 
 Next slices: calibration/service modes, boot/EEPROM init slice, LED display refresh/page timing,
-tap write, USB realtime clock/transport + invalid-request NACK details, then device HAL (GD32 +
+tap write, TD-3-MO descriptor selection + invalid-request NACK details, then device HAL (GD32 +
 web WASM/AudioWorklet).
 
 ## Layout (planned, mirroring fm1-base)

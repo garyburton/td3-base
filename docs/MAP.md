@@ -184,6 +184,21 @@ slice 5 below.
   Remaining: direct controller EP1 IN/EP2 OUT for the other USB-only requests, MO descriptor
   selection, USB realtime clock/transport, invalid-request NACKs.
 
+- slice 11 (large EP1 IN replies + USB realtime probe): stock `FUN_080099c0` splits any reply
+  over 64 bytes into successive 64-byte transfers: copies chunk to `0x200006e4`, calls
+  `FUN_08009a3c` which waits while the class busy flag `*(0x200000b8) == 0`, calls
+  `FUN_0800c8b0(core,0x81,0x200006e4,len<=64)`, then writes busy flag 0. Host IN completion
+  (`DIEPINT1 XFRC` -> `ca44(ep1)` -> class callback `FUN_0800602c(param,1,1)`) sets busy flag 1,
+  releasing the next chunk. Because stock reuses `0x200006e4` immediately after c8b0, the model
+  snapshots the core EP1 buffer (`core+0x5c` ptr, `core+0x60` len) into FIFO1 at `DIEPEMPMSK`
+  bit1 write; host drain then sends `min(64, xfersize)` and raises XFRC only when the chunk is
+  fully consumed. Trace `usb_ep2`: EP2 OUT `0x77 sec0 pat1` → EP1 IN 164-byte reply; then `0x75`
+  → 28-byte settings reply; 379/379 events exact. USB realtime probe: with clock source=MIDI
+  (set via DIN or USB `1B`), USB CIN 0x0F FA/F8/FC are echoed to DIN (`midiTx` fa/f8/fc) but do
+  NOT drive external clock transport — no CV/gate/LED/player changes; port's echo-only behaviour
+  is correct. Remaining: MO descriptor selection, invalid-request NACK details, `0x78` write via
+  real endpoint packets (class path already parity-tested via ring), then non-USB slices.
+
 Trace method notes: golden traces from a mid-run snapshot carry the stock's tick phases.
 `play_long.phases` / `play_up.phases` supply the port's scan-tick and TIMER14 phase alignment
 (`scan_phase_cycles` is a within-bin hint, calibrated so glide samples match; `timer14_phase_cycles`
