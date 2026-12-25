@@ -13,5 +13,6 @@ for (let i = 0; i < 400; i++) {
 }
 if (ok && b.eeprom[0x3080] !== 0xa5) { console.log('DIFF arm: eeprom defaults not written'); process.exit(1); }
 if (ok && (b.ledWord >>> 0) === 0) { console.log('DIFF arm: LED word zero'); process.exit(1); }
+if (ok && ((b.usb.get(0x50000018) ?? 0) >>> 0) !== 0xb8d0) { console.log('DIFF arm: USB GINTMSK not configured'); process.exit(1); }
 if (ok) console.log('MATCH arm');
 process.exit(ok ? 0 : 1);

@@ -2,6 +2,7 @@
 #include <stddef.h>
 #include "td3.h"
 #include "gd32.h"
+#include "gd32_usb.h"
 
 /* Minimal freestanding memory helpers for the firmware image. */
 void *memset(void *d, int c, size_t n) { uint8_t *p = d; while (n--) *p++ = (uint8_t)c; return d; }
@@ -22,7 +23,7 @@ static void io_gate(void *ctx, uint8_t on) { (void)ctx; td3_gd32_gate(on); }
 static void io_accent(void *ctx, uint8_t on) { (void)ctx; td3_gd32_accent(on); }
 static void io_slide(void *ctx, uint8_t on) { (void)ctx; td3_gd32_slide(on); }
 static void io_midi(void *ctx, uint8_t b) { (void)ctx; td3_gd32_midi_out(b); }
-static void io_usb(void *ctx, uint8_t b) { (void)ctx; (void)b; }
+static void io_usb(void *ctx, uint8_t b) { td3_gd32_usb_out_byte(ctx, b); }
 
 void td3_firmware_main(void)
 {
@@ -41,6 +42,7 @@ void td3_firmware_main(void)
         td3_gd32_ee_write(NULL, TD3_SETTINGS_ADDR, def, TD3_SETTINGS_BYTES);
     }
     td3_gd32_adc_init(g_adc_ring);
+    td3_gd32_usb_init();
     td3_gd32_time_init();
 
     for (;;) {
@@ -52,6 +54,7 @@ void td3_firmware_main(void)
         td3_set_adc(&g_td3, 2, adc[2]);
         while (!td3_gd32_tick_pending()) {
             td3_gd32_scan_keys(&g_td3);
+            td3_gd32_usb_poll(&g_td3);
         }
         td3_run_cycles(&g_td3, (uint64_t)TD3_CPU_HZ / 1000u); /* 1 ms of core time */
     }

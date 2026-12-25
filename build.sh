@@ -62,7 +62,7 @@ case "${1:---host}" in
     "$GCC" -mcpu=cortex-m4 -mthumb -Os -ffreestanding -fno-builtin -nostdlib \
       -I"$ROOT/base/include" -I"$ROOT/base/device" \
       -T "$ROOT/firmware/linker.ld" "$ROOT/firmware/startup.S" \
-      "$ROOT/firmware/main.c" "$ROOT/base/device/gd32.c" \
+      "$ROOT/firmware/main.c" "$ROOT/base/device/gd32.c" "$ROOT/base/device/gd32_usb.c" \
       "$ROOT/base/app/knobs.c" "$ROOT/base/app/pitch.c" "$ROOT/base/app/boot.c" \
       "$ROOT/base/app/usb.c" "$ROOT/base/app/td3.c" \
       -lgcc -o "$ROOT/build/td3-firmware.elf"
