@@ -1,0 +1,62 @@
+# trig_clock: TRIG source 3 gate high, TIMER2 CH0 capture clock pulses (24 pulses at 20 units).
+init 1527 0x400 0x200
+rx f0 00 20 32 00 01 0a 1b 03 f7
+wait 40
+trig 0
+wait 20
+trig 1
+wait 20
+trigclk
+wait 20
+trigclk
+wait 20
+trigclk
+wait 20
+trigclk
+wait 20
+trigclk
+wait 20
+trigclk
+wait 20
+trigclk
+wait 20
+trigclk
+wait 20
+trigclk
+wait 20
+trigclk
+wait 20
+trigclk
+wait 20
+trigclk
+wait 20
+trigclk
+wait 20
+trigclk
+wait 20
+trigclk
+wait 20
+trigclk
+wait 20
+trigclk
+wait 20
+trigclk
+wait 20
+trigclk
+wait 20
+trigclk
+wait 20
+trigclk
+wait 20
+trigclk
+wait 20
+trigclk
+wait 20
+trigclk
+wait 20
+trigclk
+wait 20
+trigclk
+wait 20
+trig 0
+wait 40

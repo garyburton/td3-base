@@ -231,6 +231,7 @@ typedef struct td3 {
     /* Power-on service modes (FUNCTION+6 tuning tone, FUNCTION+COPY panel test). */
     uint8_t service_mode;             /* 0 none, 1 tuning, 2 panel test */
     uint8_t trig_level;               /* PA10 TRIG sync input level (snapshot line starts high) */
+    uint8_t trig_started;             /* first TIMER2 capture has started playback */
     uint8_t service_seen[TD3_KEY_COUNT];
     uint8_t service_i;                /* tuning repeat phase counter */
     uint8_t service_repeat, service_steady, service_delay;
@@ -274,6 +275,7 @@ uint32_t td3_usb_control(td3_t *t, const uint8_t setup[8]);   /* EP0 standard re
 void td3_usb_enum(td3_t *t);                                  /* scripted host enumeration */
 void td3_service_start(td3_t *t, uint8_t mode);               /* 1 = tuning tone, 2 = panel test */
 void td3_trig_input(td3_t *t, uint8_t level);                 /* PA10 TRIG sync input edge */
+void td3_trig_clock(td3_t *t);                                /* TIMER2 CH0 capture clock tick */
 void td3_run_cycles(td3_t *t, uint64_t cycles);
 
 #endif /* TD3_H */

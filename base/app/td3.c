@@ -2174,6 +2174,24 @@ void td3_trig_input(td3_t *t, uint8_t level)
     } else if (t->seq.active) {
         seq_stop(t);
     }
+    t->trig_started = 0;
+}
+
+/* TIMER2 CH0 input capture ISR (FUN_08008CE4, source 3): first capture starts the
+ * pattern and plays step 0, each later capture is one F8 tick via seq_t13_tick_ext. */
+void td3_trig_clock(td3_t *t)
+{
+    if (t->settings[11] != 3u || !t->trig_level) return;
+    if (!t->seq.active && !t->trig_started) return;
+    if (!t->trig_started) {
+        t->trig_started = 1;
+        t->seq.active = 0;
+        seq_start_external(t);
+    } else {
+        seq_t13_tick_ext(t);
+        seq_legato_complete(t); /* capture ISR completes legato note-off before F8 */
+    }
+    midi_send(t, 0xf8);
 }
 
 void td3_run_cycles(td3_t *t, uint64_t cycles)

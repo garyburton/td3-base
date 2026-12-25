@@ -174,6 +174,11 @@ int main(int argc, char **argv)
             if (sscanf(p, "%*s %li", &a.a) == 1 && n_act < MAX_ACT) acts[n_act++] = a;
             continue;
         }
+        if (!strcmp(op, "trigclk")) {
+            strcpy(a.op, "trigclk");
+            if (n_act < MAX_ACT) acts[n_act++] = a;
+            continue;
+        }
         int got = sscanf(p, "%15s %li %li %li", a.op, &a.a, &a.b, &a.c);
         if (got < 2) continue;
         if (!strcmp(a.op, "init")) {
@@ -280,6 +285,8 @@ int main(int argc, char **argv)
             td3_usb_enum(&g_t);
         } else if (!strcmp(a->op, "trig")) {
             td3_trig_input(&g_t, (uint8_t)a->a);
+        } else if (!strcmp(a->op, "trigclk")) {
+            td3_trig_clock(&g_t);
         }
     }
     emit_changes(g_u);

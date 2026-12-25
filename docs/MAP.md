@@ -286,6 +286,16 @@ slice 5 below.
   `td3_trig_input` + `trig_level` initial high. Trace `trig_gate` (17 events, 280 units)
   matches exactly. Next TRIG piece: TIMER2 CH0 input capture period measurement (`FUN_08008CE4`).
 
+- slice 19 (TRIG TIMER2 capture clock): TIMER2 base `0x40000400` is CH0 input capture
+  (`chctl0=1`, `dmainten=2`, `psc=16799` = 10 kHz, ARR 0xFFFF); capture latches CNT into CHCV0
+  (`0x34`), sets INTF bit1, pends IRQ16. `FUN_08008CE4` requires INTF bit1 + DMAINTEN bit1
+  (`FUN_0800C100(base,2)`), reads CHCV0 (`FUN_0800BB26(base,0)`), clears INTF, and in source 3
+  state 1 starts (`FUN_08008528`, state->2), state 2 measures capture interval, emits clock
+  steps/F8 via `FUN_08007ca4/08007ce4/08007d40` and programs timer period (`FUN_08003EC0`).
+  Board adds `trigClockEdge()` capture + CLK channel trace action `trigclk`; port adds
+  `td3_trig_clock` (first capture starts, later captures tick + legato complete + F8). Trace
+  `trig_clock` (68 events, 640 units) matches exactly.
+
 Trace method notes: golden traces from a mid-run snapshot carry the stock's tick phases.
 `play_long.phases` / `play_up.phases` supply the port's scan-tick and TIMER14 phase alignment
 (`scan_phase_cycles` is a within-bin hint, calibrated so glide samples match; `timer14_phase_cycles`
