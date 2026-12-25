@@ -1435,6 +1435,7 @@ void td3_init(td3_t *t, const td3_io_t *io, uint8_t *eeprom, size_t eeprom_len)
     track_apply_byte(t);
     t->transpose_global = 0;
     t->seq.transpose = 0;
+    t->trig_level = 1; /* snapshot PA10 TRIG line starts high */
     settings_load(t);
     load_pattern(t);
     seq_set_tempo(t);
@@ -2145,6 +2146,33 @@ void td3_service_start(td3_t *t, uint8_t mode)
         if (t->io.led) t->io.led(t->io.ctx, t->led);
         t->cv = TD3_CV_IDLE; publish_cv(t, t->cv);
         t->gate = 0; publish_gate(t);
+    }
+}
+
+/* TRIG sync input PA10 (EXTI10 / FUN_08003B20): source==3 rising starts with FA,
+ * falling stops (All Notes Off + FC). Clock pulses still belong to TIMER2 capture. */
+void td3_trig_input(td3_t *t, uint8_t level)
+{
+    level = level ? 1u : 0u;
+    if (level == t->trig_level) return;
+    t->trig_level = level;
+    if (t->settings[11] != 3u) return;
+    if (level) {
+        if (t->seq.active) return;
+        t->seq.active = 1;
+        t->ext_state = 0;
+        t->ext_key_armed = 0;
+        t->seq.step = 0; t->seq.note_idx = 0; t->seq.half = 0;
+        t->seq.sub_cur = 0; t->seq.blink_cur = 0;
+        t->seq.transpose = t->transpose_global;
+        seq_apply_limits(t);
+        t->seq.next_tick13 = 0;
+        t->seq.clock_pending = 0;
+        t->seq.f8_due = 0;
+        midi_send(t, 0xfa);
+        publish_led(t);
+    } else if (t->seq.active) {
+        seq_stop(t);
     }
 }
 

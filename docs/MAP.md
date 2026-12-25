@@ -279,6 +279,13 @@ slice 5 below.
   `scan_phase_cycles 588000` (7-unit scan offset), double-scan key edge. `service_tuning`
   (22 events, 940 units) matches exactly.
 
+- slice 18 (TRIG start/stop gate): PA10/EXTI10 (IRQ7 handler `FUN_08003B20`, both edges
+  enabled) with clock source 3: rising edge starts (`FA`, player flags), falling edge stops
+  (`FUN_080081AC(0)` -> CC123 + FC). Board model adds EXTI_PD W1C at `0x40010414` and
+  `trigInput(level)` (PA10 bit 0x400, pending line 10); trace gets `trig` action. Port adds
+  `td3_trig_input` + `trig_level` initial high. Trace `trig_gate` (17 events, 280 units)
+  matches exactly. Next TRIG piece: TIMER2 CH0 input capture period measurement (`FUN_08008CE4`).
+
 Trace method notes: golden traces from a mid-run snapshot carry the stock's tick phases.
 `play_long.phases` / `play_up.phases` supply the port's scan-tick and TIMER14 phase alignment
 (`scan_phase_cycles` is a within-bin hint, calibrated so glide samples match; `timer14_phase_cycles`

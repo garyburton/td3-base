@@ -230,6 +230,7 @@ typedef struct td3 {
     uint8_t usb_stall;                /* EP0 STALL latch bits: 1 IN, 2 OUT (0x200000 in DIEPCTL0/DOEPCTL0) */
     /* Power-on service modes (FUNCTION+6 tuning tone, FUNCTION+COPY panel test). */
     uint8_t service_mode;             /* 0 none, 1 tuning, 2 panel test */
+    uint8_t trig_level;               /* PA10 TRIG sync input level (snapshot line starts high) */
     uint8_t service_seen[TD3_KEY_COUNT];
     uint8_t service_i;                /* tuning repeat phase counter */
     uint8_t service_repeat, service_steady, service_delay;
@@ -272,6 +273,7 @@ void td3_usb_midi_rx(td3_t *t, const uint8_t *packets, uint32_t n); /* USB-MIDI 
 uint32_t td3_usb_control(td3_t *t, const uint8_t setup[8]);   /* EP0 standard request */
 void td3_usb_enum(td3_t *t);                                  /* scripted host enumeration */
 void td3_service_start(td3_t *t, uint8_t mode);               /* 1 = tuning tone, 2 = panel test */
+void td3_trig_input(td3_t *t, uint8_t level);                 /* PA10 TRIG sync input edge */
 void td3_run_cycles(td3_t *t, uint64_t cycles);
 
 #endif /* TD3_H */

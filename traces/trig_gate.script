@@ -1,0 +1,12 @@
+# trig_gate: clock source TRIG (3); PA10 rising starts (FA), falling stops (CC123+FC).
+init 1527 0x400 0x200
+rx f0 00 20 32 00 01 0a 1b 03 f7
+wait 40
+trig 1
+wait 60
+trig 0
+wait 60
+trig 1
+wait 60
+trig 0
+wait 60
