@@ -124,13 +124,45 @@ static void publish_led(td3_t *t)
         seed_blink(t);
         if (t->slot_enabled && t->edit_blink_phase)
             w |= pattern_slot_led(t->pattern_slot);
+    } else if (t->key_down[TD3_KEY_FUNCTION] && !t->fn_suppress &&
+               t->mode == TD3_MODE_TRACK_WRITE) {
+        static const uint8_t kk[8] = { 4, 6, 8, 9, 11, 13, 15, 16 };
+        static const uint32_t kl[8] = {
+            0x400000u, 0x100000u, 0x40000u, 0x20000u, 0x8000u, 0x2000u, 0x800u, 0x400u
+        };
+        int held = 0;
+        w |= TD3_LED_NORMAL;
+        for (unsigned i = 0; i < 8; i++) if (t->key_down[kk[i]]) { w |= kl[i]; held = 1; }
+        if (!held) w |= kl[(t->track_pos < 8u) ? t->track_pos : 0u];
+    } else if (t->mode == TD3_MODE_TRACK_WRITE && t->transpose_mod) {
+        static const uint8_t kk[8] = { 4, 6, 8, 9, 11, 13, 15, 16 };
+        static const uint32_t kl[8] = {
+            0x400000u, 0x100000u, 0x40000u, 0x20000u, 0x8000u, 0x2000u, 0x800u, 0x400u
+        };
+        int held = 0;
+        w |= TD3_LED_PITCH;
+        w |= (t->section == TD3_SECTION_A) ? TD3_LED_ACCENT : TD3_LED_SLIDE;
+        if (t->seq.active) w |= TD3_LED_START;
+        for (unsigned i = 0; i < 8; i++) if (t->key_down[kk[i]]) { w |= kl[i]; held = 1; }
+        if (!held && t->seq.active && t->seq.blink_bit) {
+            uint8_t tp = (t->track_pos < 8u) ? t->track_pos : 0u;
+            w |= kl[tp];
+        }
     } else {
+        static const uint8_t kk[8] = { 4, 6, 8, 9, 11, 13, 15, 16 };
+        static const uint32_t kl[8] = {
+            0x400000u, 0x100000u, 0x40000u, 0x20000u, 0x8000u, 0x2000u, 0x800u, 0x400u
+        };
         w |= TD3_LED_NORMAL;
         w |= (t->section == TD3_SECTION_A) ? TD3_LED_ACCENT : TD3_LED_SLIDE;
         if (t->seq.active) {
             if (t->seq.blink_bit) w |= pattern_slot_led(t->pattern_slot);
         } else if (t->slot_enabled && t->edit_blink_phase) {
             w |= pattern_slot_led(t->pattern_slot);
+        }
+        if (t->seq.active && t->mode == TD3_MODE_TRACK_WRITE) {
+            for (unsigned i = 0; i < 8; i++)
+                if (t->key_down[kk[i]]) w |= kl[i];
         }
         if (t->seq.active) w |= TD3_LED_START;
     }
@@ -1632,6 +1664,8 @@ static void track_write_select(td3_t *t, uint8_t slot)
     t->append_section = t->section;
     t->track_pending = 1;
     t->transpose_global = 0;
+    t->pattern_slot = slot;
+    publish_led(t);
 }
 
 /* FUN_08008f8c (TRACK WRITE): append selected pattern range to the track + EEPROM */
@@ -1713,6 +1747,7 @@ static void ui_press(td3_t *t, uint8_t id)
             else { t->ui = TD3_UI_PITCH; t->note_index = 0; t->edit_insert = 0; publish_led(t); }
         } else if (t->mode == TD3_MODE_TRACK_WRITE && t->seq.active) {
             t->transpose_mod = 1; /* PITCH held: keyboard keys set transpose */
+            publish_led(t);
         }
         return;
     case TD3_KEY_TIME_MODE:
@@ -1796,6 +1831,7 @@ static void ui_press(td3_t *t, uint8_t id)
             if (semi >= 0) {
                 t->transpose_global = (uint8_t)semi; /* FUN_08004e44 else branch */
                 t->track_pending = 1;
+                publish_led(t);
             }
             return;
         }
@@ -1924,14 +1960,27 @@ static void ui_command(td3_t *t, uint8_t id)
                     seq_start(t);
                 }
             } else {
-                t->slot_enabled = 0; /* local START/STOP stop clears slot LED */
+                if (t->mode >= TD3_MODE_PATTERN_PLAY) t->slot_enabled = 0;
+                uint64_t bt = t->blink_toggle_at;
+                int bb = t->seq.blink_bit;
+                if (t->mode == TD3_MODE_TRACK_PLAY) t->edit_blink_phase = 0;
                 seq_stop(t);
+                if (t->mode == TD3_MODE_TRACK_WRITE) {
+                    t->slot_enabled = 1;
+                    t->edit_blink_phase = 1;
+                    t->edit_blink_next = t->now + (uint64_t)544u * 84000u;
+                } else if (t->mode == TD3_MODE_TRACK_PLAY) {
+                    t->edit_blink_phase = 0;
+                }
             }
         } else {
             if (t->mode == TD3_MODE_PATTERN_WRITE && t->pattern_dirty) save_pattern(t);
             if (t->settings[11] != 0u) ext_key_start(t);
             else if (!t->seq.active) seq_start(t);
-            else { t->slot_enabled = 0; seq_stop(t); }
+            else {
+                if (t->mode >= TD3_MODE_PATTERN_PLAY) t->slot_enabled = 0;
+                seq_stop(t);
+            }
         }
         break;
     default:
@@ -1953,6 +2002,9 @@ void td3_key_raw(td3_t *t, uint8_t id, uint8_t down)
         t->key_down[id] = 0;
         t->key_state[id] = 0;
         t->key_cd[id] = 0;
+        if (t->mode == TD3_MODE_TRACK_WRITE && t->seq.active && !t->transpose_mod &&
+            key_to_slot(id) != 0xff)
+            t->fn_redraw_at = t->now + (uint64_t)138u * 84000u;
         if (t->settings_ui && settings_is_digit_key(id)) {
             (void)settings_handle_key(t, id);
             return;
@@ -1987,11 +2039,12 @@ void td3_key_raw(td3_t *t, uint8_t id, uint8_t down)
             }
         } else if (id == TD3_KEY_PITCH_MODE) {
             t->transpose_mod = 0;
+            if (t->mode == TD3_MODE_TRACK_WRITE && t->seq.active) publish_led(t);
         }
         if (t->mode < TD3_MODE_PATTERN_PLAY && t->key_down[TD3_KEY_FUNCTION]) {
             /* FUN_08004d10 (track modes, FUNCTION held): white key sets track position */
             uint8_t slot = key_to_slot(id);
-            if (slot != 0xff) t->track_pos = slot;
+            if (slot != 0xff) { t->track_pos = slot; t->pattern_slot = slot; }
         }
         if (id == t->audition_key && t->seq.note_active) {
             /* End the pitch-entry audition: gate off + MIDI note off */
@@ -2016,14 +2069,16 @@ static void key_scan(td3_t *t)
             t->key_state[id] = 2;
         } else if (t->key_state[id] == 2) {
             t->key_state[id] = 4;
-            if (!t->service_mode && t->ui == TD3_UI_NORMAL && t->pattern_slot != 0) {
+            if (!t->service_mode && t->ui == TD3_UI_NORMAL && t->pattern_slot != 0 &&
+                t->mode == TD3_MODE_PATTERN_WRITE) {
                 t->edit_blink_phase = 1;
                 t->edit_blink_next = t->now + TD3_LED_SEED_CYCLES;
             }
             /* white key selecting a different pattern slot seeds the slot LED */
             if (t->ui == TD3_UI_NORMAL) {
                 uint8_t slot = key_to_slot(id);
-                if (slot != 0xff && slot != t->pattern_slot) seed_blink(t);
+                if (slot != 0xff && slot != t->pattern_slot &&
+                    !(t->mode == TD3_MODE_TRACK_WRITE && t->seq.active)) seed_blink(t);
             } else if (id == 4 || id == 6 || id == 8 || id == 9 ||
                        id == 11 || id == 13 || id == 15 || id == 16) {
                 seed_blink(t); /* white keys in edit/settings pages seed slot LED phase */
