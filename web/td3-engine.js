@@ -15,6 +15,7 @@ export async function createEngine(options = {}) {
     ledWord: 0,
     midiTx: [],
     usbRx: [],
+    insnTotal: 0,
     lastError: null,
     gpio: [{ octl: 0 }, { octl: 0x20 }],
     timers: { 0x40000000: { chcv: new Uint16Array(1) } },
@@ -51,6 +52,7 @@ export async function createEngine(options = {}) {
       this._syncPins();
     },
 
+    setWatchdog(ms) { this._watchdogMs = ms >>> 0; },
     setKey(id, down) {
       this._pushAdc();
       mod._td3_web_key(id & 0xff, down ? 1 : 0);
@@ -60,13 +62,13 @@ export async function createEngine(options = {}) {
       let left = cycles | 0;
       if (left < 0) left = -left;
       this._pushAdc();
-      if (left > 0) mod._td3_web_run_cycles(left >>> 0);
+      if (left > 0) { mod._td3_web_run_cycles(left >>> 0); this.insnTotal += left; }
       this._after();
       return true;
     },
     runUnits(units) {
       this._pushAdc();
-      if (units > 0) mod._td3_web_run_units(units >>> 0);
+      if (units > 0) { mod._td3_web_run_units(units >>> 0); this.insnTotal += units * 84000; }
       this._after();
       return true;
     },
