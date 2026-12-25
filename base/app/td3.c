@@ -90,10 +90,8 @@ static uint32_t settings_led(const td3_t *t)
 
 static void seed_blink(td3_t *t)
 {
-    if (!t->seq.blink_bit) {
-        t->seq.blink_bit = 1;
-        t->led_seed_until = t->now + TD3_LED_SEED_CYCLES;
-    }
+    t->slot_enabled = 1;
+    if (t->seq.active) t->seq.blink_bit = 1;
 }
 
 static void publish_led(td3_t *t)
@@ -123,13 +121,18 @@ static void publish_led(td3_t *t)
             TD3_LED_ACCENT | TD3_LED_TIME | 0x100u;
         if (t->mode == TD3_MODE_PATTERN_WRITE || t->mode == TD3_MODE_PATTERN_PLAY) {
             seed_blink(t);
-            w |= pattern_slot_led(t->pattern_slot);
+            if (t->slot_enabled && t->edit_blink_phase)
+                w |= pattern_slot_led(t->pattern_slot);
         }
     } else {
         w |= TD3_LED_NORMAL;
         w |= (t->section == TD3_SECTION_A) ? TD3_LED_ACCENT : TD3_LED_SLIDE;
         if (t->mode == TD3_MODE_PATTERN_WRITE || t->mode == TD3_MODE_PATTERN_PLAY) {
-            if (t->seq.blink_bit) w |= pattern_slot_led(t->pattern_slot); /* flashes with the beat */
+            if (t->seq.active) {
+                if (t->seq.blink_bit) w |= pattern_slot_led(t->pattern_slot);
+            } else if (t->slot_enabled && t->edit_blink_phase) {
+                w |= pattern_slot_led(t->pattern_slot);
+            }
             if (t->seq.active) w |= TD3_LED_START;
         }
     }
@@ -876,6 +879,7 @@ static void seq_start_common(td3_t *t, int external)
     }
     t->seq.half = 0;
     t->seq.active = 1;
+    t->slot_enabled = 1;
     t->seq.blink_cur = 0;
     t->seq.blink_bit = 1;
     t->led_seed_until = 0;
@@ -966,6 +970,7 @@ static void ext_key_start(td3_t *t)
         return;
     }
     t->seq.active = 1;
+    t->slot_enabled = 1;
     t->seq.blink_bit = 1;
     t->led_seed_until = 0;
     t->ext_state = 0;
@@ -1463,6 +1468,8 @@ void td3_init(td3_t *t, const td3_io_t *io, uint8_t *eeprom, size_t eeprom_len)
     t->transpose_global = 0;
     t->seq.transpose = 0;
     t->trig_level = 1; /* snapshot PA10 TRIG line starts high */
+    t->edit_blink_phase = 1;
+    t->edit_blink_next = (uint64_t)729u * 84000u; /* first global toggle 584 units after warm t0 */
     settings_load(t);
     load_pattern(t);
     seq_set_tempo(t);
@@ -1959,11 +1966,11 @@ void td3_key_raw(td3_t *t, uint8_t id, uint8_t down)
             if (t->ui != TD3_UI_NORMAL) {
                 t->ui = TD3_UI_NORMAL;
                 t->note_index = 0; t->step_index = 0;
-                if (t->seq.blink_bit) t->led_seed_until = t->now + TD3_LED_SEED_CYCLES;
-                else { t->led_seed_until = 0; }
                 if (t->mode == TD3_MODE_PATTERN_WRITE && t->pattern_dirty) save_pattern(t);
+                t->fn_redraw_at = t->now + (uint64_t)30u * 84000u;
+            } else {
+                publish_led(t); /* restore normal LEDs after FUNCTION page */
             }
-            publish_led(t); /* restore normal LEDs after FUNCTION page */
         } else if (id == TD3_KEY_PITCH_MODE) {
             t->transpose_mod = 0;
         }
@@ -1999,6 +2006,9 @@ static void key_scan(td3_t *t)
             if (t->ui == TD3_UI_NORMAL) {
                 uint8_t slot = key_to_slot(id);
                 if (slot != 0xff && slot != t->pattern_slot) seed_blink(t);
+            } else if (id == 4 || id == 6 || id == 8 || id == 9 ||
+                       id == 11 || id == 13 || id == 15 || id == 16) {
+                seed_blink(t); /* white keys in edit/settings pages seed slot LED phase */
             }
             /* BACK + WRITE/NEXT enter the sync page immediately on scan detection,
              * bypassing the delayed-command hold timer. */
@@ -2220,6 +2230,7 @@ void td3_trig_input(td3_t *t, uint8_t level)
     if (level) {
         if (t->seq.active) return;
         t->seq.active = 1;
+        t->slot_enabled = 1;
         t->ext_state = 0;
         t->ext_key_armed = 0;
         t->seq.step = 0; t->seq.note_idx = 0; t->seq.half = 0;
@@ -2297,9 +2308,16 @@ void td3_run_cycles(td3_t *t, uint64_t cycles)
                     t->settings_sync_next += TD3_SYNC_FLASH_CYCLES;
                     publish_led(t);
                 }
-                if (t->led_seed_until && !t->seq.active && t->ui == TD3_UI_NORMAL && t->now >= t->led_seed_until) {
-                    t->led_seed_until += TD3_LED_BLINK_CYCLES;
-                    t->seq.blink_bit ^= 1;
+                if (t->seq.active) {
+                    if (t->edit_blink_next) t->edit_blink_next += TD3_SCAN_CYCLES; /* pause edit blink */
+                } else if (t->edit_blink_next && t->now >= t->edit_blink_next) {
+                    t->edit_blink_next += TD3_LED_BLINK_CYCLES;
+                    t->edit_blink_phase ^= 1;
+                    if (t->ui == TD3_UI_NORMAL && t->slot_enabled)
+                        publish_led(t);
+                }
+                if (t->fn_redraw_at && t->now >= t->fn_redraw_at) {
+                    t->fn_redraw_at = 0;
                     publish_led(t);
                 }
                 key_scan(t);
