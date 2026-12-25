@@ -142,7 +142,7 @@ int main(int argc, char **argv)
     fprintf(o, " \"scenario\": \"play_pattern\",\n");
     fprintf(o, " \"description\": \"PATTERN PLAY: hold START/STOP ~125 emulated ms then run 1.4 s; records pitch CV, gate PB5, accent PB3, slide PA3, LED word and MIDI OUT bytes\",\n");
     fprintf(o, " \"units_per_ms\": 2,\n");
-    fprintf(o, " \"led_flash_mask\": \"0x400000\",\n");
+    fprintf(o, " \"led_flash_mask\": \"0x0\",\n");
     fprintf(o, " \"time_tolerance\": 8,\n");
     fprintf(o, " \"led_time_tolerance\": 64,\n");
     fprintf(o, " \"press_units\": 250,\n");

@@ -3,7 +3,7 @@ timer14_phase_cycles 0
 scenario edit_pitch
 script edit_pitch.script
 eeprom_out eeprom_edit_pitch.bin
-led_flash_mask 0xffffff
+led_flash_mask 0x0
 time_tolerance 64
 led_time_tolerance 64
 cv_value_tolerance 0

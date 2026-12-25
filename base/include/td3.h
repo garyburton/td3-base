@@ -65,7 +65,9 @@ enum { TD3_SECTION_A = 0, TD3_SECTION_B = 1 };
 
 /* Delayed panel commands (START/STOP, CLEAR, BACK, WRITE/NEXT) need ~75 ms hold */
 #define TD3_HOLD_CYCLES ((uint64_t)TD3_CPU_HZ * 75u / 1000u)
-#define TD3_LED_SEED_CYCLES ((uint64_t)TD3_CPU_HZ * 260u / 1000u) /* edit slot-LED one-shot */
+#define TD3_LED_SEED_CYCLES ((uint64_t)TD3_CPU_HZ * 260u / 1000u) /* ~260 ms = 520 units */
+#define TD3_SYNC_FLASH_FIRST_CYCLES ((uint64_t)84000u * 1184u)
+#define TD3_SYNC_FLASH_CYCLES ((uint64_t)84000u * 1016u)
 
 /* Main-loop key/scan tick (5 ms): stock 1 ms flag divided through FUN_08008884 */
 #define TD3_SCAN_CYCLES ((uint64_t)TD3_CPU_HZ * 5u / 1000u)
@@ -233,6 +235,9 @@ typedef struct td3 {
     uint8_t service_mode;             /* 0 none, 1 tuning, 2 panel test */
     uint8_t trig_level;               /* PA10 TRIG sync input level (snapshot line starts high) */
     uint8_t trig_started;             /* first TIMER2 capture has started playback */
+    uint8_t fn_suppress;              /* FUNCTION held to exit sub-page: no FUNCTION page LED */
+    uint8_t settings_sync_phase;      /* sync-page selector flash phase */
+    uint64_t settings_sync_next;      /* next sync-page flash toggle time */
     uint64_t led_seed_until;          /* edit-mode slot LED timeout (seeded key press) */
     uint8_t service_seen[TD3_KEY_COUNT];
     uint8_t service_i;                /* tuning repeat phase counter */

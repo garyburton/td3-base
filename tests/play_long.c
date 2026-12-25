@@ -166,7 +166,7 @@ int main(int argc, char **argv)
     fprintf(o, " \"scenario\": \"%s\",\n", scenario);
     fprintf(o, " \"description\": \"PATTERN PLAY extended: notes, ties, rests, slides/glide, accents, pattern wrap\",\n");
     fprintf(o, " \"units_per_ms\": 2,\n");
-    fprintf(o, " \"led_flash_mask\": \"0x400000\",\n");
+    fprintf(o, " \"led_flash_mask\": \"0x0\",\n");
     fprintf(o, " \"time_tolerance\": 8,\n");
     fprintf(o, " \"led_time_tolerance\": 64,\n");
     fprintf(o, " \"cv_value_tolerance\": 0,\n");
