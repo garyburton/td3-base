@@ -3,7 +3,7 @@
 Every item gets a base module + function name and a parity scenario before it is considered done.
 Addresses are from the official 1.3.7 application image at `0x08002800` (see `td3-re/ghidra_out/`).
 
-**Progress:** slices 1–3 pass `tools/parity.sh` on the host build.
+**Progress:** slices 1–5 pass `tools/parity.sh` on the host build.
 - slice 1 (panel): knobs, pitch/CV, PITCH/TIME/FUNCTION, octave modifiers, section A/B, LED
   compose, 75 ms command timer — `traces/panel_pitch.json`.
 - slice 2 (sequencer/MIDI out): TIMER13 24 ppqn tick wheel (CAR=(6000000/BPM+12)/24, PSC=0x68f),
@@ -42,7 +42,8 @@ transpose = *0x200003CC; advances 0x20000BE4+4 if < +0xC else `FUN_080077D0` (wi
 (+0x14 dword), then `FUN_08003920` computes EEPROM address = (be4+4 + groupIdx*16 +
 byte(be4+0x10)*8)*0x40 and reloads the 0x38-byte working buffer if changed. For PATTERN PLAY
 with default settings this is a same-pattern loop with step/noteIdx reset (port implements that
-reset). Track-mode chaining and pattern advance/selection in TRACK PLAY/WRITE are still to port.
+reset). Track-mode chaining and pattern advance/selection in TRACK PLAY/WRITE are implemented in
+slice 5 below.
 
 - slice 4 (pattern edit/storage): 5 ms scan key state machine extended for edit modes; pattern
   select white keys C..C' = slots 0..7 (`key_to_slot`), section A/B from ACCENT/SLIDE keys,
@@ -63,6 +64,20 @@ reset). Track-mode chaining and pattern advance/selection in TRACK PLAY/WRITE ar
   LED bits); display LED refresh runs on its own cadence so edit traces verify EEPROM + music/IO
   events, not LED edge timing. `traces/edit_pitch.script`, `traces/edit_ops.script` drive both
   `emu/record_edit.mjs` and `tests/edit_run.c`; `tools/trace_diff.mjs` supports generic `events[]`.
+
+- slice 5 (track modes/chaining): TRACK WRITE (ADC 0xc00) / TRACK PLAY (ADC 0x900); track index =
+  6 − GROUP band, track EEPROM at 0x1000 + index*0x100, track buffer `0x20000D8C`, entry bytes
+  `(block | transpose<<4)` with length at +0xfa; PLAY chains entries at pattern end (transpose +
+  section/slot sync, pattern reload on wrap), WRITE appends the selected pattern range on
+  WRITE/NEXT long-hold (`FUN_08008f8c`), DEL/INS (`FUN_080034e8` / `FUN_08004bac`) shift entries
+  and rewrite EEPROM in 0x40-byte chunks; FUNCTION+white selects track position, PITCH-held keys
+  transpose, FUNCTION+CH toggles flag 0x200004F4; CLEAR resets track position. START in track
+  modes refreshes the track byte then `FUN_08003920` loads the pattern from EEPROM (bit-banged read
+  ~3.59 units) before MIDI/CV/gate emit; STOP sends 80 note-off, B0 7B 00 (All Notes Off) and FC.
+  `FUN_0800767c` CV table at `0x20000C94` covers notes 0x18..0x3C with no upper clamp (keyboard
+  entry clamps to 0x30). Traces: `track_write` (293/293 event values exact, max Δu 6, EEPROM exact)
+  and `track_play` (642/642 event values exact, max Δu 1, EEPROM exact). Trace phases: scan 677040
+  cycles, timer14 0, `f8_delay_cycles 6720` (stock main-loop MIDI clock drain latency ~0.08 unit).
 
 Trace method notes: golden traces from a mid-run snapshot carry the stock's tick phases.
 `play_long.phases` / `play_up.phases` supply the port's scan-tick and TIMER14 phase alignment

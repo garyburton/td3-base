@@ -1,0 +1,10 @@
+scan_phase_cycles 677040
+timer14_phase_cycles 0
+f8_delay_cycles 6720
+scenario track_write
+script track_write.script
+eeprom_out eeprom_track_write.bin
+led_flash_mask 0xffffff
+time_tolerance 64
+led_time_tolerance 64
+cv_value_tolerance 0

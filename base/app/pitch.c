@@ -13,6 +13,6 @@ int td3_key_to_semitone(uint8_t key_id)
 uint16_t td3_note_to_cv(int note)
 {
     if (note < TD3_NOTE_MIN) note = TD3_NOTE_MIN;
-    if (note > TD3_NOTE_MAX) note = TD3_NOTE_MAX;
+    if (note > TD3_CV_NOTE_MAX) note = TD3_CV_NOTE_MAX;
     return (uint16_t)(TD3_CV_C2 + (int)TD3_CV_STEP * (note - TD3_NOTE_C2));
 }

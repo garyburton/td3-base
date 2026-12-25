@@ -27,10 +27,14 @@ pattern's LED) and are masked out by `tools/trace_diff.mjs`; all other bits must
 | `play_up.json` | PATTERN PLAY block 16 (16 steps straight, 13 notes): accents, slides + descending and **ascending** glide, 2600 units |
 | `edit_pitch.json` | scripted PATTERN WRITE edit: pitch entry/audition, WRITE/NEXT preview + accent/slide toggles, START save, playback with edited glide; 5770 units |
 | `edit_ops.json` | scripted storage ops: FUNCTION+CPY/PST between slots, section B select, hold-pattern+CLEAR; verifies EEPROM via initial/final hashes (LED events masked) |
-| `edit_pitch.script`, `edit_ops.script` | key/adc scripts shared by `emu/record_edit.mjs` and `tests/edit_run.c` |
-| `play_long.phases`, `play_up.phases`, `edit_*.phases` | trace config for the runner: phase hints plus scenario/eeprom/script/mask/tolerances |
+| `track_write.json` | scripted TRACK WRITE: track entry append (WRITE/NEXT), transpose/position, DEL/INS with EEPROM rewrite, playback/stop; 293 events, EEPROM byte-exact |
+| `track_play.json` | scripted TRACK PLAY: 5-entry track chaining (slide/glide, ties, transpositions, track wrap), START/STOP; 642 events, EEPROM byte-exact |
+| `edit_pitch.script`, `edit_ops.script`, `track_*.script` | key/adc scripts shared by `emu/record_edit.mjs` and `tests/edit_run.c` |
+| `play_long.phases`, `play_up.phases`, `edit_*.phases`, `track_*.phases` | trace config for the runner: phase hints plus scenario/eeprom/script/mask/tolerances |
 | `boot_eeprom.bin/.json` | EEPROM contents after blank-EEPROM boot (defaults + 64 patterns) |
 | `eeprom_panel.bin`, `eeprom_play.bin`, `eeprom_long.bin`, `eeprom_up.bin` | EEPROM after each scenario |
+| `track_fixture.bin` | EEPROM fixture for track traces (blocks 1/2/3/11 + track 0 = 5 entries) |
+| `eeprom_track_write.bin`, `eeprom_track_play.bin` | EEPROM after each track scenario |
 
 Event traces (`play_pattern`, `play_long`, `play_up`): `press_events` cover the 250-unit key
 hold, `run_events` the units after release (offset by `press_units` when merged). The differ
@@ -42,7 +46,13 @@ display-refresh tick phase without weakening the sequence or values.
 
 The `.phases` files carry `scan_phase_cycles` (within-bin hint, calibrated so the first glide
 sample tick count matches stock) and `timer14_phase_cycles` (0: 84,000 = 5 × 16,800) so the port's
-5 ms scan tick and 100 µs glide tick line up with the trace reference point.
+5 ms scan tick and 100 µs glide tick line up with the trace reference point. Track traces also
+carry `f8_delay_cycles 6720`: the stock main loop drains MIDI clock bytes slightly after the
+TIMER13 tick, so the port schedules F8 emission at tick + 6720 cycles to keep clock bytes in the
+same trace units as stock (calibrated on `track_play`; `track_write` is unaffected but uses the
+same value). The scan hint for track traces (677,040 cycles = 8.06 units) absorbs the stock
+emulator's 20,000-cycle interrupt-service quantization relative to the 5 ms scan grid; the stock
+scan tick phase itself is ~8.25 units.
 
 ## Re-recording
 
@@ -53,6 +63,8 @@ node record_long.mjs /workspace/td3-base/traces     # play_long (block 0)
 node record_up.mjs /workspace/td3-base/traces       # play_up (block 16)
 node record_edit.mjs /workspace/td3-base/traces edit_pitch   # scripted edit trace
 node record_edit.mjs /workspace/td3-base/traces edit_ops     # scripted storage trace
+node record_edit.mjs /workspace/td3-base/traces track_write  # TRACK WRITE trace
+node record_edit.mjs /workspace/td3-base/traces track_play   # TRACK PLAY trace
 ```
 Edit traces use `led_flash_mask: "0xffffff"` (all LED events ignored) because the stock LED
 display refresh runs on its own cadence and its FUNCTION-page LED word varies with slot/section;

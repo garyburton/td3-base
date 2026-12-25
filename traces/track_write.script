@@ -1,0 +1,30 @@
+# TRACK WRITE: play fixture track entry 0 (block 1), select pattern 2A (E) while playing,
+# transpose via PITCH+G, append with WRITE/NEXT hold, stop, CLEAR bar reset,
+# FUNCTION+G select track position 4, FUNCTION+DEL then FUNCTION+INS update track + EEPROM.
+init 1527 0xe00 0xc00
+eeprom track_fixture.bin
+key 1 250 80
+wait 500
+key 8 60 60
+wait 400
+down 2
+wait 40
+key 11 60 60
+up 2
+wait 60
+key 23 240 100
+wait 500
+key 1 250 80
+wait 60
+key 0 240 80
+down 3
+wait 40
+key 11 60 40
+up 3
+wait 60
+down 3
+wait 40
+key 5 60 40
+key 7 60 40
+up 3
+wait 80

@@ -1,0 +1,8 @@
+# TRACK PLAY: fixture TRACK 1 (knob adc 0xe00, group bank 0) with 5 entries:
+# block1 (4 steps, accent+slide), block2, block3 (tie+rest), block1 transposed +12,
+# block11 (section B slot3) -> wraps at track length 5 and reloads the track.
+init 1527 0xe00 0x900
+eeprom track_fixture.bin
+key 1 250 60
+wait 6600
+key 1 250 80

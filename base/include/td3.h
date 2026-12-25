@@ -10,6 +10,10 @@
 #define TD3_CPU_HZ            168000000u
 #define TD3_KEY_COUNT         24u
 #define TD3_PATTERN_BYTES     0x38u
+#define TD3_TRACK_ENTRIES     0xFAu   /* max track entries */
+#define TD3_TRACK_BYTES       0xFDu   /* 250 entries + len (+0xFA) + saved pos (+0xFB) */
+#define TD3_EEPROM_TRACK_BASE 0x1000u /* + track_index*0x100, 7 tracks */
+#define TD3_EEPROM_READ_CYCLES 301560u /* bit-banged 0x38-byte pattern read (~3.59 units) */
 
 /* Key ids (matrix order; see docs/MAP.md) */
 #define TD3_KEY_CLEAR         0
@@ -46,6 +50,7 @@ enum { TD3_SECTION_A = 0, TD3_SECTION_B = 1 };
 #define TD3_NOTE_C2     0x18
 #define TD3_NOTE_MIN    0x0c
 #define TD3_NOTE_MAX    0x30
+#define TD3_CV_NOTE_MAX 0x3c /* stock CV table 0x20000C94 runs notes 0x18..0x3C */
 #define TD3_CV_IDLE     0x20cfu
 
 /* Delayed panel commands (START/STOP, CLEAR, BACK, WRITE/NEXT) need ~75 ms hold */
@@ -102,6 +107,8 @@ typedef struct {
     uint16_t t13_car;       /* TIMER13 CAR (2475 at 101 BPM) */
     uint16_t t13_psc;       /* TIMER13 PSC (1679) */
     uint64_t next_tick13;   /* cycle time of next TIMER13 tick */
+    uint64_t f8_delay;      /* main-loop MIDI clock drain latency (calibration, cycles) */
+    uint64_t f8_due;        /* scheduled F8 drain time (0 = none) */
 
     /* TIMER14 glide (0x20000f6c): cur = a*cur + (1-a)*target, a = 0x3f7ee50f */
     float g_cur;            /* +0x04: current float CV */
@@ -142,6 +149,21 @@ typedef struct td3 {
     uint8_t edit_insert;              /* 0x2000036c: 0 = first pitch entry overwrites, 1 = insert/shift */
     uint8_t audition_key;             /* pitch-mode note key being auditioned (0xff none) */
     uint8_t clipboard[TD3_PATTERN_BYTES]; /* 0x20000ec2 pattern copy buffer */
+
+    /* Track / TRACK-PATTERN GROUP knob state (0x20000D8C track buffer, 0x20000418 player) */
+    uint8_t track[TD3_TRACK_BYTES];   /* 250 entries; [0xFA] len, [0xFB] saved pos */
+    uint8_t track_pos;                /* player +0x00: track position */
+    uint8_t track_jump;               /* player +0x34 pending jump flag */
+    uint8_t track_pending;            /* 0x20000384: track-write selection pending */
+    uint8_t transpose_global;         /* 0x200003CC: transpose in semitones */
+    uint8_t transpose_mod;            /* 0x20000380: PITCH held modifier (track write, active) */
+    uint8_t append_start, append_end, append_section; /* 0x20000C00/C04/C08 */
+    uint8_t pend_cur, pend_start, pend_end, pend_section; /* 0x20000BF8 staging selection */
+    uint8_t pattern_start, pattern_end; /* 0x20000BE4 selection range (start/end) */
+    uint8_t track_47c;                /* 0x2000047C: set track len on next append */
+    uint16_t pat_addr;                /* 0x20000404: loaded pattern block */
+    uint8_t start_pending;            /* track START waiting on pattern EEPROM read */
+    uint64_t start_pending_at;
 
     td3_seq_t seq;
 

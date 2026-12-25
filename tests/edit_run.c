@@ -112,6 +112,7 @@ int main(int argc, char **argv)
 
     act_t acts[MAX_ACT];
     int n_act = 0, init_ch[3] = { -1, -1, -1 };
+    char ee_file[128] = "";
     f = fopen(argv[2], "r");
     if (!f) { perror("script"); return 2; }
     char line[256];
@@ -119,6 +120,12 @@ int main(int argc, char **argv)
         char *p = line;
         while (*p == ' ' || *p == '\t') p++;
         if (*p == '#' || *p == '\n' || !*p) continue;
+        char op[16] = "";
+        if (sscanf(p, "%15s", op) != 1) continue;
+        if (!strcmp(op, "eeprom")) {
+            if (sscanf(p, "%*s %127s", ee_file) != 1) ee_file[0] = 0;
+            continue;
+        }
         act_t a; memset(&a, 0, sizeof a);
         int got = sscanf(p, "%15s %li %li %li", a.op, &a.a, &a.b, &a.c);
         if (got < 2) continue;
@@ -129,8 +136,24 @@ int main(int argc, char **argv)
         if (n_act < MAX_ACT) acts[n_act++] = a;
     }
     fclose(f);
+    if (ee_file[0]) {
+        char ep[512];
+        const char *sl = strrchr(argv[2], '/');
+        if (sl) {
+            size_t dl = (size_t)(sl - argv[2]);
+            if (dl > sizeof ep - 160) dl = sizeof ep - 160;
+            memcpy(ep, argv[2], dl);
+            ep[dl] = 0;
+            strncat(ep, "/", sizeof ep - strlen(ep) - 1);
+        } else ep[0] = 0;
+        strncat(ep, ee_file, sizeof ep - strlen(ep) - 1);
+        FILE *ef = fopen(ep, "rb");
+        if (!ef) { perror("script eeprom"); return 2; }
+        ee_len = fread(g_ee, 1, sizeof g_ee, ef);
+        fclose(ef);
+    }
 
-    long scan_phase = -1, t14_phase = -1;
+    long scan_phase = -1, t14_phase = -1, f8_delay = -1;
     char scenario[32] = "edit", eeprom_out[64] = "eeprom_edit.bin", script_name[64] = "";
     char ledmask[32] = "0xffffff";
     int time_tol = 64, led_tol = 64, cv_tol = 0;
@@ -140,6 +163,7 @@ int main(int argc, char **argv)
     while (fscanf(f, "%63s %127s", k, v) == 2) {
         if (!strcmp(k, "scan_phase_cycles")) scan_phase = atol(v);
         else if (!strcmp(k, "timer14_phase_cycles")) t14_phase = atol(v);
+        else if (!strcmp(k, "f8_delay_cycles")) f8_delay = atol(v);
         else if (!strcmp(k, "scenario")) { strncpy(scenario, v, sizeof scenario - 1); scenario[sizeof scenario - 1] = 0; }
         else if (!strcmp(k, "eeprom_out")) { strncpy(eeprom_out, v, sizeof eeprom_out - 1); eeprom_out[sizeof eeprom_out - 1] = 0; }
         else if (!strcmp(k, "script")) { strncpy(script_name, v, sizeof script_name - 1); script_name[sizeof script_name - 1] = 0; }
@@ -167,6 +191,7 @@ int main(int argc, char **argv)
     uint64_t t0 = g_t.now;
     if (scan_phase >= 0) g_t.next_scan = t0 + (uint64_t)scan_phase;
     if (t14_phase >= 0) g_t.seq.next_tick14 = t0 + (uint64_t)t14_phase;
+    if (f8_delay >= 0) g_t.seq.f8_delay = (uint64_t)f8_delay;
     long eff_scan = (scan_phase >= 0) ? scan_phase : (long)(g_t.next_scan - t0);
     long eff_t14 = (t14_phase >= 0) ? t14_phase : (long)(g_t.seq.next_tick14 - t0);
 

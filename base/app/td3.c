@@ -179,12 +179,107 @@ static uint32_t pattern_block(const td3_t *t)
            (t->section == TD3_SECTION_B ? 8u : 0u) + (uint32_t)(t->pattern_slot & 7u);
 }
 
-static void load_pattern(td3_t *t)
+/* TRACK/PATTERN GROUP knob: 7 bands -> track index 6..0 (TRACK 1 = adc 0xE00 -> 0) */
+static uint8_t track_index(const td3_t *t)
 {
+    return (uint8_t)(6u - td3_decode_group(t->adc[1]));
+}
+
+static uint32_t track_eeprom_base(const td3_t *t)
+{
+    return TD3_EEPROM_TRACK_BASE + (uint32_t)track_index(t) * 0x100u;
+}
+
+/* FUN_08006f10: sanitize a loaded pattern buffer */
+static void sanitize_pattern(uint8_t *p)
+{
+    if (p[0x31] > 1) p[0x31] = 0;
+    if (p[0x32] > 0x10 || p[0x32] == 0) p[0x32] = 0x10;
+    for (int i = 0; i < 16; i++) {
+        int note = p[1 + i] & 0x7f;
+        if ((unsigned)((note - 0x0c) & 0xff) > 0x24u) p[1 + i] = 0x18;
+        if (p[0x11 + i] > 1) p[0x11 + i] = 0;
+        if (p[0x21 + i] > 1) p[0x21 + i] = 0;
+    }
+}
+
+static void load_pattern_block(td3_t *t, uint32_t block)
+{
+    if ((uint16_t)block == t->pat_addr) return; /* FUN_08003920 only reloads on address change */
     memset(t->pat, 0, sizeof t->pat);
-    uint32_t off = pattern_block(t) * 0x40u;
+    uint32_t off = block * 0x40u;
     if (t->eeprom && t->eeprom_len >= off + TD3_PATTERN_BYTES)
         memcpy(t->pat, t->eeprom + off, TD3_PATTERN_BYTES);
+    sanitize_pattern(t->pat);
+    t->pat_addr = (uint16_t)block;
+}
+
+static void load_pattern(td3_t *t)
+{
+    load_pattern_block(t, pattern_block(t));
+}
+
+/* FUN_080039bc: load track buffer from EEPROM (clamp len, clear invalid entries) */
+static void load_track(td3_t *t)
+{
+    memset(t->track, 0xff, sizeof t->track);
+    uint32_t base = track_eeprom_base(t);
+    if (t->eeprom && t->eeprom_len > base) {
+        uint32_t n = t->eeprom_len - base;
+        if (n > TD3_TRACK_BYTES) n = TD3_TRACK_BYTES;
+        memcpy(t->track, t->eeprom + base, n);
+    }
+    if (t->track[0xfa] > 0xfa) t->track[0xfa] = 0xfa;
+    for (uint32_t i = 0; i < t->track[0xfa]; i++)
+        if ((t->track[i] & 0xf0u) > 0xc0u) t->track[i] = 0;
+}
+
+/* FUN_08007c28: sync pattern slot/section (low nibble: 0..7 = A, 8..15 = B) */
+static void sync_slot_section(td3_t *t, uint8_t low)
+{
+    uint8_t sec = (low >= 8u) ? TD3_SECTION_B : TD3_SECTION_A;
+    uint8_t slot = (uint8_t)(low & 7u);
+    t->section = sec;
+    t->pattern_slot = slot;
+    t->pend_cur = t->pend_start = t->pend_end = slot;
+    t->pend_section = sec;
+    t->pattern_start = t->pattern_end = slot;
+}
+
+/* FUN_080034ac: transpose + slot/section from the track entry at track_pos */
+static void track_apply_byte(td3_t *t)
+{
+    uint8_t b = t->track[t->track_pos < 0xfa ? t->track_pos : 0];
+    uint8_t tr = (uint8_t)(b >> 4);
+    t->transpose_global = (tr > 0xcu) ? 0 : tr;
+    sync_slot_section(t, (uint8_t)(b & 0xf));
+}
+
+/* FUN_08003920: block address for the current mode/selection state */
+static uint32_t current_pattern_block(const td3_t *t)
+{
+    uint32_t base = group_pattern_block(t->adc[1]);
+    if (t->mode < TD3_MODE_PATTERN_PLAY && !t->track_pending) {
+        uint8_t b = t->track[t->track_pos < 0xfa ? t->track_pos : 0];
+        return base + (uint32_t)(b & 0xf);
+    }
+    if (t->mode == TD3_MODE_TRACK_WRITE && t->track_pending) {
+        return base + (t->pend_section == TD3_SECTION_B ? 8u : 0u) +
+               (uint32_t)(t->pend_cur & 7u);
+    }
+    return base + (t->section == TD3_SECTION_B ? 8u : 0u) + (uint32_t)(t->pattern_slot & 7u);
+}
+
+static void reload_pattern_current(td3_t *t)
+{
+    load_pattern_block(t, current_pattern_block(t));
+}
+
+static void ee_write_bytes(td3_t *t, uint32_t addr, const uint8_t *src, uint32_t n)
+{
+    if (!t->eeprom) return;
+    for (uint32_t i = 0; i < n; i++)
+        if (addr + i < t->eeprom_len) t->eeprom[addr + i] = src[i];
 }
 
 /* FUN_08003a84 / FUN_08006f60: write the 56-byte working pattern at the current block */
@@ -211,6 +306,8 @@ static void clear_pattern_buffer(td3_t *t)
 static void select_pattern(td3_t *t, uint8_t slot)
 {
     t->pattern_slot = (uint8_t)(slot & 7u);
+    t->pattern_start = t->pattern_end = t->pattern_slot;
+    t->transpose_global = 0;
     load_pattern(t);
     publish_led(t);
 }
@@ -309,6 +406,53 @@ static void seq_legato_complete(td3_t *t)
     t->seq.midi_note = t->seq.slide_note;
 }
 
+/* FUN_080080cc: end of pattern (last step) — pattern range advance / track chaining */
+static void seq_pattern_end(td3_t *t)
+{
+    if (t->mode == TD3_MODE_TRACK_PLAY) {
+        if (!t->track_jump) {
+            if (t->track_pos == t->track[0xfa]) {
+                t->track_pos = 0;
+                load_track(t); /* FUN_080039bc: reload track from EEPROM on wrap */
+            } else if (t->track_pos < 0xf9) {
+                t->track_pos++;
+            } else {
+                t->track_pos = 0;
+            }
+        } else {
+            t->track_pos = t->track[0xfb];
+            t->track_jump = 0;
+        }
+        uint8_t b = t->track[t->track_pos];
+        t->seq.transpose = (uint8_t)(b >> 4);
+        sync_slot_section(t, (uint8_t)(b & 0xf));
+        t->seq.step = 0;
+        t->seq.note_idx = 0;
+        reload_pattern_current(t);
+        return;
+    }
+    if (t->mode == TD3_MODE_TRACK_WRITE) {
+        if (!t->track_pending) {
+            uint8_t b = t->track[t->track_pos];
+            t->seq.transpose = (uint8_t)(b >> 4);
+            sync_slot_section(t, (uint8_t)(b & 0xf));
+        } else {
+            t->seq.transpose = t->transpose_global;
+        }
+        t->seq.step = 0;
+        t->seq.note_idx = 0;
+        reload_pattern_current(t);
+        return;
+    }
+    /* PATTERN PLAY / PATTERN WRITE: advance selected pattern range (0x20000BE4) */
+    t->seq.transpose = t->transpose_global;
+    if (t->pattern_slot < t->pattern_end) t->pattern_slot++;
+    else t->pattern_slot = t->pattern_start;
+    t->seq.step = 0;
+    t->seq.note_idx = 0;
+    load_pattern(t);
+}
+
 /* FUN_08008004: play one step */
 static void seq_step_player(td3_t *t)
 {
@@ -342,9 +486,7 @@ static void seq_step_player(td3_t *t)
     if (step < (uint8_t)((t->pat[0x32] & 0x3f) - 1u)) {
         t->seq.step = (uint8_t)(step + 1u);
     } else {
-        /* FUN_080080cc: end of pattern (next pattern / track chaining is a later slice) */
-        t->seq.step = 0;
-        t->seq.note_idx = 0;
+        seq_pattern_end(t);
     }
 }
 
@@ -402,6 +544,8 @@ static void seq_start(td3_t *t)
     /* FUN_080066f8: MIDI Start + clock */
     midi_send(t, 0xfa);
     midi_send(t, 0xf8);
+    /* FUN_08005f58: start routine copies the global transpose (0x200003CC) to the player */
+    t->seq.transpose = t->transpose_global;
 
     /* play the first note directly (start routine 0x08007ea4); rest/tie at step 0 -> silent */
     if (pattern_step_kind(t, 0) != 2) {
@@ -441,10 +585,14 @@ static void seq_stop(td3_t *t)
     t->seq.active = 0;
     if (t->gate) { t->gate = 0; publish_gate(t); }
     if (t->seq.note_active) seq_note_off(t);
+    /* STOP sends All Notes Off CC 123 and MIDI Stop (FUN_080081ac) */
+    midi_send(t, 0xb0); midi_send(t, 0x7b); midi_send(t, 0x00);
+    midi_send(t, 0xfc);
     t->seq.slide_pending = 0;
     t->seq.slide_state = 0;
     t->seq.glide_active = 0;
     t->seq.clock_pending = 0;
+    t->seq.f8_due = 0;
     publish_led(t);
 }
 
@@ -463,6 +611,10 @@ void td3_init(td3_t *t, const td3_io_t *io, uint8_t *eeprom, size_t eeprom_len)
     t->audition_key = 0xff;
     t->seq.sub_limit = 2;
     t->seq.blink_limit = 3;
+    load_track(t);
+    track_apply_byte(t);
+    t->transpose_global = 0;
+    t->seq.transpose = 0;
     load_pattern(t);
     seq_set_tempo(t);
     t->next_scan = TD3_SCAN_CYCLES;
@@ -482,8 +634,12 @@ void td3_set_adc(td3_t *t, uint8_t ch, uint32_t value)
         seq_set_tempo(t);
     } else if (ch == 1) {
         t->group = td3_decode_group(value);
-        if (t->mode == TD3_MODE_PATTERN_WRITE || t->mode == TD3_MODE_PATTERN_PLAY)
+        if (t->mode < TD3_MODE_PATTERN_PLAY) {
+            load_track(t);
+            track_apply_byte(t);
+        } else {
             load_pattern(t);
+        }
     } else {
         uint8_t m = td3_decode_mode(value);
         if (m != t->mode) {
@@ -494,7 +650,16 @@ void td3_set_adc(td3_t *t, uint8_t ch, uint32_t value)
                 t->pattern_dirty)
                 save_pattern(t);
             t->mode = m;
-            if (m == TD3_MODE_PATTERN_WRITE || m == TD3_MODE_PATTERN_PLAY) load_pattern(t);
+            if (m < TD3_MODE_PATTERN_PLAY) {
+                t->track_pending = 0;
+                t->transpose_mod = 0;
+                t->append_start = t->append_end = t->append_section = 0;
+                load_track(t);
+                track_apply_byte(t);
+            } else {
+                t->transpose_global = 0;
+                if (m == TD3_MODE_PATTERN_WRITE || m == TD3_MODE_PATTERN_PLAY) load_pattern(t);
+            }
             if (m != TD3_MODE_PATTERN_WRITE) { t->ui = TD3_UI_NORMAL; t->edit_armed = 0; }
             publish_led(t);
         }
@@ -556,6 +721,90 @@ static void time_set_step(td3_t *t, int kind) /* 0 note, 1 tie, 2 rest */
     t->pat[0x37] = (uint8_t)(rest >> 8);
 }
 
+/* Track WRITE white-key press while playing: select pattern slot/range/section for
+ * playback and the next WRITE/NEXT append (stock FUN_08007a90 + FUN_08005e74). */
+static void track_write_select(td3_t *t, uint8_t slot)
+{
+    static const uint8_t whites[8] = { 4, 6, 8, 9, 11, 13, 15, 16 };
+    uint8_t mn = 8, mx = 0;
+    for (uint8_t i = 0; i < 8; i++) {
+        if (!t->key_down[whites[i]]) continue;
+        if (i < mn) mn = i;
+        if (i > mx) mx = i;
+    }
+    if (mn == 8) mn = mx = slot;
+    t->pend_cur = t->pend_start = mn;
+    t->pend_end = mx;
+    t->pend_section = t->section;
+    t->append_start = mn;
+    t->append_end = mx;
+    t->append_section = t->section;
+    t->track_pending = 1;
+    t->transpose_global = 0;
+}
+
+/* FUN_08008f8c (TRACK WRITE): append selected pattern range to the track + EEPROM */
+static void track_append(td3_t *t)
+{
+    uint32_t base = track_eeprom_base(t);
+    uint32_t start = t->append_start, end = t->append_end, sec = t->append_section;
+    if (start > 7) start = 7;
+    if (end > 7) end = 7;
+    if (end < start) end = start;
+    uint8_t tr = (uint8_t)(t->transpose_global & 0xf);
+    for (uint32_t u = start; u <= end; u++) {
+        uint8_t pos = t->track_pos;
+        if (pos > 0xf9) { pos = 0xf9; t->track_pos = 0xf9; }
+        uint8_t val = (uint8_t)(((u + sec * 8u) & 0xf) | (tr << 4));
+        t->track[pos] = val;
+        ee_write_bytes(t, base + pos, &val, 1);
+        t->track_pos++;
+    }
+    if (t->track_pos > 0xf9) t->track_pos = 0xf9;
+    if (t->track_47c) {
+        t->track_47c = 0;
+        t->track[0xfa] = (uint8_t)(t->track_pos - 1);
+        ee_write_bytes(t, base + 0xfa, &t->track[0xfa], 1);
+    }
+    t->track_pending = 0;
+    t->append_start = t->append_end = t->append_section = 0;
+    t->pend_cur = t->pend_start = t->pend_end = 0;
+    t->pend_section = 0;
+    track_apply_byte(t);
+}
+
+/* FUN_080034e8: delete track entry at track_pos, shift left, write EEPROM */
+static void track_delete(td3_t *t)
+{
+    uint32_t base = track_eeprom_base(t);
+    uint8_t len = t->track[0xfa];
+    uint8_t pos = t->track_pos;
+    if (pos < len && len != 0) {
+        len--;
+        t->track[0xfa] = len;
+        ee_write_bytes(t, base + 0xfa, &len, 1);
+    }
+    for (uint32_t u = pos; u < 0xf9; u++) t->track[u] = t->track[u + 1];
+    if (pos < 0xfa) t->track[0xf9] = 0;
+    if (pos < 0xfa) ee_write_bytes(t, base + pos, t->track + pos, 0xfa - pos);
+}
+
+/* FUN_08004bac: insert zero entry at track_pos, shift right, write EEPROM */
+static void track_insert(td3_t *t)
+{
+    uint32_t base = track_eeprom_base(t);
+    uint8_t len = t->track[0xfa];
+    uint8_t pos = t->track_pos;
+    if (pos <= len && len < 0xfa) {
+        len++;
+        t->track[0xfa] = len;
+        ee_write_bytes(t, base + 0xfa, &len, 1);
+    }
+    for (uint32_t u = 0xf9; u > pos; u--) t->track[u] = t->track[u - 1];
+    if (pos < 0xfa) t->track[pos] = 0;
+    if (pos < 0xfa) ee_write_bytes(t, base + pos, t->track + pos, 0xfa - pos);
+}
+
 static void ui_press(td3_t *t, uint8_t id)
 {
     switch (id) {
@@ -563,6 +812,8 @@ static void ui_press(td3_t *t, uint8_t id)
         if (t->mode == TD3_MODE_PATTERN_WRITE) {
             if (t->ui == TD3_UI_PITCH) { t->note_index = 0; t->edit_insert = 0; }
             else { t->ui = TD3_UI_PITCH; t->note_index = 0; t->edit_insert = 0; publish_led(t); }
+        } else if (t->mode == TD3_MODE_TRACK_WRITE && t->seq.active) {
+            t->transpose_mod = 1; /* PITCH held: keyboard keys set transpose */
         }
         return;
     case TD3_KEY_TIME_MODE:
@@ -585,7 +836,9 @@ static void ui_press(td3_t *t, uint8_t id)
             time_set_step(t, 2);
             time_advance(t);
         } else if (!t->key_down[TD3_KEY_FUNCTION]) {
-            t->section = TD3_SECTION_A; publish_led(t);
+            t->section = TD3_SECTION_A;
+            if (t->track_pending) { t->pend_section = t->section; t->append_section = t->section; }
+            publish_led(t);
         }
         return;
     case TD3_KEY_SLIDE:
@@ -597,7 +850,9 @@ static void ui_press(td3_t *t, uint8_t id)
         } else if (t->ui == TD3_UI_TIME) {
             /* SLIDE has no function in TIME mode */
         } else if (!t->key_down[TD3_KEY_FUNCTION]) {
-            t->section = TD3_SECTION_B; publish_led(t);
+            t->section = TD3_SECTION_B;
+            if (t->track_pending) { t->pend_section = t->section; t->append_section = t->section; }
+            publish_led(t);
         }
         return;
     case TD3_KEY_DOWN:
@@ -614,17 +869,43 @@ static void ui_press(td3_t *t, uint8_t id)
 
     if (t->ui == TD3_UI_NORMAL) {
         if (t->key_down[TD3_KEY_FUNCTION]) {
+            if (t->mode == TD3_MODE_TRACK_WRITE && !t->seq.active) {
+                if (id == 5) { track_delete(t); return; }   /* C# = DEL */
+                if (id == 7) { track_insert(t); return; }   /* D# = INS */
+            }
             if (id == 12) { /* G# = CPY */
                 memcpy(t->clipboard, t->pat, TD3_PATTERN_BYTES);
                 t->clipboard_valid = 1;
             } else if (id == 14 && t->clipboard_valid) { /* A# = PST */
                 memcpy(t->pat, t->clipboard, TD3_PATTERN_BYTES);
                 save_pattern(t);
+            } else {
+                uint8_t slot = key_to_slot(id);
+                if (slot != 0xff && t->mode == TD3_MODE_TRACK_WRITE && t->seq.active)
+                    track_write_select(t, slot);
+            }
+            return;
+        }
+        if (t->mode < TD3_MODE_PATTERN_PLAY && t->transpose_mod &&
+            id >= TD3_KEY_KB_FIRST && id <= 16) {
+            int semi = td3_key_to_semitone(id);
+            if (semi >= 0) {
+                t->transpose_global = (uint8_t)semi; /* FUN_08004e44 else branch */
+                t->track_pending = 1;
             }
             return;
         }
         uint8_t slot = key_to_slot(id);
-        if (slot != 0xff) { select_pattern(t, slot); return; }
+        if (slot != 0xff) {
+            if (t->mode == TD3_MODE_TRACK_WRITE) {
+                if (t->seq.active) track_write_select(t, slot);
+            } else if (t->mode == TD3_MODE_TRACK_PLAY) {
+                /* white keys are inert in TRACK PLAY */
+            } else {
+                select_pattern(t, slot);
+            }
+            return;
+        }
         return;
     }
 
@@ -653,8 +934,12 @@ static void ui_command(td3_t *t, uint8_t id)
 {
     switch (id) {
     case TD3_KEY_WRITE_NEXT:
-        /* Long hold (~75 ms) in PATTERN WRITE: FUN_08008f8c previews the cursor note
-         * in pitch mode (CV + gate, no MIDI) and arms the accent/slide toggle flag. */
+        /* Long hold (~75 ms): TRACK WRITE appends the selected pattern range to the track;
+         * PATTERN WRITE + PITCH previews the cursor note (CV + gate) and arms accent/slide. */
+        if (t->mode == TD3_MODE_TRACK_WRITE) {
+            track_append(t);
+            break;
+        }
         if (t->mode == TD3_MODE_PATTERN_WRITE && t->ui == TD3_UI_PITCH) {
             uint8_t steps = t->pat[0x32];
             if (steps > 16) steps = 16;
@@ -672,8 +957,11 @@ static void ui_command(td3_t *t, uint8_t id)
         }
         break;
     case TD3_KEY_CLEAR:
-        /* Hold pattern-select key + CLEAR: select that slot, reset its buffer and write EEPROM */
-        if (t->ui == TD3_UI_NORMAL && t->mode == TD3_MODE_PATTERN_WRITE) {
+        if (t->ui == TD3_UI_NORMAL && t->mode < TD3_MODE_PATTERN_PLAY) {
+            /* TRACK modes: CLEAR = bar reset (track position 0) */
+            t->track_pos = 0;
+        } else if (t->ui == TD3_UI_NORMAL && t->mode == TD3_MODE_PATTERN_WRITE) {
+            /* Hold pattern-select key + CLEAR: select that slot, reset its buffer and write EEPROM */
             static const uint8_t whites[8] = { 4, 6, 8, 9, 11, 13, 15, 16 };
             for (unsigned i = 0; i < 8; i++) {
                 if (t->key_down[whites[i]]) {
@@ -687,7 +975,24 @@ static void ui_command(td3_t *t, uint8_t id)
         }
         break;
     case TD3_KEY_START_STOP:
-        if (t->mode == TD3_MODE_PATTERN_PLAY || t->mode == TD3_MODE_PATTERN_WRITE) {
+        if (t->mode < TD3_MODE_PATTERN_PLAY) {
+            if (!t->seq.active) {
+                /* FUN_08005f58 track start path: refresh track byte (FUN_080034ac/setsel),
+                 * then FUN_08003920 loads the pattern from EEPROM (bit-banged read takes
+                 * ~3.59 units) before the start routine emits MIDI/CV/gate. */
+                track_apply_byte(t);
+                uint32_t blk = current_pattern_block(t);
+                if ((uint16_t)blk != t->pat_addr) {
+                    load_pattern_block(t, blk);
+                    t->start_pending = 1;
+                    t->start_pending_at = t->now + TD3_EEPROM_READ_CYCLES;
+                } else {
+                    seq_start(t);
+                }
+            } else {
+                seq_stop(t);
+            }
+        } else {
             if (t->mode == TD3_MODE_PATTERN_WRITE && t->pattern_dirty) save_pattern(t);
             if (!t->seq.active) seq_start(t);
             else seq_stop(t);
@@ -727,6 +1032,13 @@ void td3_key_raw(td3_t *t, uint8_t id, uint8_t down)
             }
         } else if (id == TD3_KEY_FUNCTION) {
             publish_led(t); /* restore normal LEDs after FUNCTION page */
+        } else if (id == TD3_KEY_PITCH_MODE) {
+            t->transpose_mod = 0;
+        }
+        if (t->mode < TD3_MODE_PATTERN_PLAY && t->key_down[TD3_KEY_FUNCTION]) {
+            /* FUN_08004d10 (track modes, FUNCTION held): white key sets track position */
+            uint8_t slot = key_to_slot(id);
+            if (slot != 0xff) t->track_pos = slot;
         }
         if (id == t->audition_key && t->seq.note_active) {
             /* End the pitch-entry audition: gate off + MIDI note off */
@@ -771,6 +1083,17 @@ void td3_run_cycles(td3_t *t, uint64_t cycles)
 {
     uint64_t end = t->now + cycles;
     for (;;) {
+        if (t->seq.f8_due && t->seq.f8_due <= t->now) {
+            t->seq.f8_due = 0;
+            drain_clock(t);
+            continue;
+        }
+        if (t->start_pending && t->start_pending_at <= t->now) {
+            t->start_pending = 0;
+            seq_start(t);
+            drain_clock(t);
+            continue;
+        }
         if (t->next_scan && t->next_scan <= t->now) {
             t->next_scan += TD3_SCAN_CYCLES;
             key_scan(t);
@@ -781,7 +1104,8 @@ void td3_run_cycles(td3_t *t, uint64_t cycles)
         if (t->seq.next_tick13 && t->seq.next_tick13 <= t->now) {
             t->seq.next_tick13 += seq_period(t);
             seq_t13_tick(t);
-            drain_clock(t);
+            if (t->seq.clock_pending && !t->seq.f8_due)
+                t->seq.f8_due = t->now + t->seq.f8_delay;
             continue;
         }
         if (t->seq.next_tick14 && t->seq.next_tick14 <= t->now) {
@@ -792,6 +1116,8 @@ void td3_run_cycles(td3_t *t, uint64_t cycles)
         if (t->now >= end) break;
 
         uint64_t next = end;
+        if (t->seq.f8_due && t->seq.f8_due < next) next = t->seq.f8_due;
+        if (t->start_pending && t->start_pending_at < next) next = t->start_pending_at;
         if (t->next_scan && t->next_scan < next) next = t->next_scan;
         if (t->seq.next_tick13 && t->seq.next_tick13 < next) next = t->seq.next_tick13;
         if (t->seq.next_tick14 && t->seq.next_tick14 < next) next = t->seq.next_tick14;

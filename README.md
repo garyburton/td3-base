@@ -5,7 +5,7 @@ official 1.3.7 image) with **1:1 functional parity**, intended as the TD-3 equiv
 `fm1-base`: a reusable base layer that custom firmwares build on (as a git submodule) and that
 also compiles for the browser (WASM + AudioWorklet), like the fm1 web emulator.
 
-Status: **slices 1–4 done (host, parity)** — the C port reproduces all golden traces recorded
+Status: **slices 1–5 done (host, parity)** — the C port reproduces all golden traces recorded
 from the stock 1.3.7 firmware via `tools/parity.sh`:
 - `panel_pitch`: knob decoders, key→note mapping, pitch CV formula, PITCH/TIME/FUNCTION modes,
   octave modifiers, section A/B, LED composition (15/15 checkpoints).
@@ -20,9 +20,15 @@ from the stock 1.3.7 firmware via `tools/parity.sh`:
   WRITE→PLAY switch, EEPROM write-back. `edit_pitch`: 188/188 event values exact, max timestamp
   delta 6 units (3 ms), EEPROM byte-exact. `edit_ops`: EEPROM byte-exact (its LED events are
   masked — see traces/README.md).
+- `track_write` + `track_play`: track modes and chaining — TRACK WRITE append (WRITE/NEXT
+  long-hold), TRACK PLAY entry chaining with transposition/section-slot bytes, track wrap and
+  reload, FUNCTION+PITCH-held transpose, track DEL/INS with EEPROM rewrite, pattern EEPROM read
+  latency on START, STOP All Notes Off/FC MIDI. `track_write`: 293/293 event values exact, max
+  timestamp delta 6 units, EEPROM byte-exact. `track_play`: 642/642 event values exact, max
+  timestamp delta 1 unit, EEPROM byte-exact.
 
-Next slices: track modes + pattern/track chaining (`FUN_080080CC` track branch, DEL/INS/CH),
-MIDI IN/sync, settings/calibration/service modes, then device HAL (GD32 + web WASM/AudioWorklet).
+Next slices: MIDI IN/sync, CH/settings/calibration/service modes, then device HAL (GD32 + web
+WASM/AudioWorklet). LED display refresh/page timing remains a documented approximation.
 
 ## Layout (planned, mirroring fm1-base)
 
