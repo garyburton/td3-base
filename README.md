@@ -5,7 +5,7 @@ official 1.3.7 image) with **1:1 functional parity**, intended as the TD-3 equiv
 `fm1-base`: a reusable base layer that custom firmwares build on (as a git submodule) and that
 also compiles for the browser (WASM + AudioWorklet), like the fm1 web emulator.
 
-Status: **slices 1–31 done (host, parity)** — the C port reproduces all golden traces recorded
+Status: **slices 1–32 done (host, parity)** — the C port reproduces all golden traces recorded
 from the stock 1.3.7 firmware via `tools/parity.sh`:
 - `panel_pitch`: knob decoders, key→note mapping, pitch CV formula, PITCH/TIME/FUNCTION modes,
   octave modifiers, section A/B, LED composition (15/15 checkpoints).
@@ -132,6 +132,7 @@ from the stock 1.3.7 firmware via `tools/parity.sh`:
   differ).
 - Section keys when already in that section clear the selected-slot LED; switching sections
   keeps it. `panel_pitch` now passes fully unmasked.
+- `edit_ops`: slot blink timer restarts on normal-mode key activity with a non-zero slot; FUNCTION-page CPY/PST chord redraws the full 0x1db word. Now unmasked.
 
 Next slices: boot/EEPROM init slice, remaining LED display refresh/page timing, then device HAL
 (GD32 + web WASM/AudioWorklet). MO descriptor selection deferred (not needed).

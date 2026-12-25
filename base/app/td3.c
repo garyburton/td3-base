@@ -120,6 +120,7 @@ static void publish_led(td3_t *t)
          * the selected pattern's key LED */
         w = TD3_LED_POWER0 | TD3_LED_POWER1 | TD3_LED_NORMAL | TD3_LED_PITCH |
             TD3_LED_ACCENT | TD3_LED_TIME | 0x100u;
+        if (t->pattern_slot != 0 && !t->key_down[12] && !t->key_down[14]) w = 0x5bu;
         seed_blink(t);
         if (t->slot_enabled && t->edit_blink_phase)
             w |= pattern_slot_led(t->pattern_slot);
@@ -2013,6 +2014,10 @@ static void key_scan(td3_t *t)
             t->key_state[id] = 2;
         } else if (t->key_state[id] == 2) {
             t->key_state[id] = 4;
+            if (!t->service_mode && t->ui == TD3_UI_NORMAL && t->pattern_slot != 0) {
+                t->edit_blink_phase = 1;
+                t->edit_blink_next = t->now + TD3_LED_SEED_CYCLES;
+            }
             /* white key selecting a different pattern slot seeds the slot LED */
             if (t->ui == TD3_UI_NORMAL) {
                 uint8_t slot = key_to_slot(id);
@@ -2033,6 +2038,7 @@ static void key_scan(td3_t *t)
             } else if (!t->key_fired[id]) {
                 t->key_fired[id] = 1;
                 ui_press(t, id);
+                if (t->key_down[TD3_KEY_FUNCTION]) publish_led(t);
             }
         } else if (is_delayed_key(id) && !(id == TD3_KEY_WRITE_NEXT && t->seq.tap_mode) && !t->key_fired[id]) {
             if (t->key_cd[id] > 0) t->key_cd[id]--;
