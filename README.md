@@ -5,7 +5,7 @@ official 1.3.7 image) with **1:1 functional parity**, intended as the TD-3 equiv
 `fm1-base`: a reusable base layer that custom firmwares build on (as a git submodule) and that
 also compiles for the browser (WASM + AudioWorklet), like the fm1 web emulator.
 
-Status: **slices 1–25 done (host, parity)** — the C port reproduces all golden traces recorded
+Status: **slices 1–26 done (host, parity)** — the C port reproduces all golden traces recorded
 from the stock 1.3.7 firmware via `tools/parity.sh`:
 - `panel_pitch`: knob decoders, key→note mapping, pitch CV formula, PITCH/TIME/FUNCTION modes,
   octave modifiers, section A/B, LED composition (15/15 checkpoints).
@@ -110,6 +110,11 @@ from the stock 1.3.7 firmware via `tools/parity.sh`:
   application (channel 12, SLIDE to in page, channel 17); 4 events exact.
 - `led_sync`: unmasked sync settings page — steady `0x56ac03` LED word and immediate page
   open on BACK+WRITE/NEXT scan detection (no 75 ms delay); 1 event exact.
+- LED shared-rule batch: playback seeds the selected-slot LED; pattern-slot change / WRITE/NEXT
+  arm seeds it; PITCH WRITE/NEXT shows cursor LED + accent/slide; FUNCTION exits subpages on
+  release; MIDI Continue resets blink; sync page flashes source/rate LEDs (~508 ms half-period).
+  `play_pattern`, `play_long`, `play_up`, `edit_pitch`, `midi_key_start`, `midi_sync`,
+  `trig_gate`, `trig_clock` now pass with `led_flash_mask 0` (fully unmasked LEDs).
 
 Next slices: boot/EEPROM init slice, remaining LED display refresh/page timing, then device HAL
 (GD32 + web WASM/AudioWorklet). MO descriptor selection deferred (not needed).
