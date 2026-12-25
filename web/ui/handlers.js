@@ -24,6 +24,9 @@ const MIN_HOLD = { 0: 18e6, 1: 18e6, 22: 18e6, 23: 3.5e6 };
 const DEFAULT_HOLD = 6e6;
 
 let board = null, running = false, uc = null, snapshot = null;
+let paceLast = 0, paceDebt = 0;
+const CYCLES_PER_MS = 168000;   // real TD-3 core clock: 168 MHz
+const MAX_DEBT_MS = 50;
 let audio = null;
 let held = new Set();          // keys whose pointer/keyboard is currently down
 const downAt = new Map();      // key -> emulated cycle count when pressed
@@ -256,13 +259,23 @@ function scheduleFrame() {
 function frame() {
   if (!running) return;
   const t0 = performance.now();
+  if (!paceLast) paceLast = t0;
+  let elapsed = t0 - paceLast;
+  paceLast = t0;
+  if (elapsed < 0) elapsed = 0;
+  if (elapsed > MAX_DEBT_MS) elapsed = MAX_DEBT_MS;
+  paceDebt += elapsed * CYCLES_PER_MS;
+  const maxDebt = MAX_DEBT_MS * CYCLES_PER_MS;
+  if (paceDebt > maxDebt) paceDebt = maxDebt;
   board.setWatchdog(500);
-  while (performance.now() - t0 < 9) {
-    if (!board.runCycles(20000)) {
+  while (paceDebt > 0 && performance.now() - t0 < 9) {
+    const chunk = Math.min(20000, Math.ceil(paceDebt));
+    if (!board.runCycles(chunk)) {
       running = false;
       showError(board.lastError || "runCycles failed");
       break;
     }
+    paceDebt -= chunk;
   }
   board.setWatchdog(0);
   if (!running) return;
@@ -303,6 +316,7 @@ async function start() {
     // Keys pressed while the engine was loading become live now.
     for (const key of held) pressKey(key);
     running = true;
+    paceLast = 0; paceDebt = 0;
     window.td3Ready = true;
     document.documentElement.dataset.td3 = "ready";
     scheduleFrame();
