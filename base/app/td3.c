@@ -105,12 +105,13 @@ static void publish_led(td3_t *t)
         }
     } else if (t->key_down[TD3_KEY_FUNCTION]) {
         /* FUNCTION page: all mode/section indicators lit (stock LED word 0x1db) plus
-         * the selected pattern's flashing key LED */
+         * the selected pattern's key LED */
         w = TD3_LED_POWER0 | TD3_LED_POWER1 | TD3_LED_NORMAL | TD3_LED_PITCH |
             TD3_LED_ACCENT | TD3_LED_TIME | 0x100u;
-        if ((t->mode == TD3_MODE_PATTERN_WRITE || t->mode == TD3_MODE_PATTERN_PLAY) &&
-            t->seq.blink_bit)
+        if (t->mode == TD3_MODE_PATTERN_WRITE || t->mode == TD3_MODE_PATTERN_PLAY) {
+            t->seq.blink_bit = 1; /* key scan seeds the pattern LED phase */
             w |= pattern_slot_led(t->pattern_slot);
+        }
     } else {
         w |= TD3_LED_NORMAL;
         w |= (t->section == TD3_SECTION_A) ? TD3_LED_ACCENT : TD3_LED_SLIDE;

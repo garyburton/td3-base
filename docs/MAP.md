@@ -296,6 +296,12 @@ slice 5 below.
   `td3_trig_clock` (first capture starts, later captures tick + legato complete + F8). Trace
   `trig_clock` (68 events, 640 units) matches exactly.
 
+- slice 20 (LED FUNCTION page/key LED): `led_keys` unmasked trace (led_flash_mask 0) shows
+  stock FUNCTION page is `0x4001db` (0x1db indicators + selected pattern slot LED); pressing
+  FUNCTION seeds the pattern blink phase so normal mode keeps the selected slot LED lit
+  (`0x40004b`). Port publish_led now always includes the slot LED on FUNCTION page and seeds
+  `seq.blink_bit=1`. 2 LED events (u64/u144 within tolerance) match exactly.
+
 Trace method notes: golden traces from a mid-run snapshot carry the stock's tick phases.
 `play_long.phases` / `play_up.phases` supply the port's scan-tick and TIMER14 phase alignment
 (`scan_phase_cycles` is a within-bin hint, calibrated so glide samples match; `timer14_phase_cycles`

@@ -35,6 +35,7 @@ pattern's LED) and are masked out by `tools/trace_diff.mjs`; all other bits must
 | `service_tuning.json` | cold-boot FUNCTION+6 tuning tone: A repeat gate cycle, DOWN/UP/6 octave and note keys, ACCENT repeat toggle, SLIDE steady-tone delay; 22 events exact |
 | `trig_gate.json` | TRIG source 3 PA10 start/stop gate: rising FA, falling CC123+FC; 17 events exact |
 | `trig_clock.json` | TRIG source 3 TIMER2 CH0 capture clock: first capture starts pattern, subsequent captures emit F8 + sequencer ticks; 68 events exact |
+| `led_keys.json` | unmasked LED parity: FUNCTION page includes selected pattern slot LED, key scan seeds pattern LED blink phase; 2 events exact |
 | `track_write.json` | scripted TRACK WRITE: track entry append (WRITE/NEXT), transpose/position, DEL/INS with EEPROM rewrite, playback/stop; 293 events, EEPROM byte-exact |
 | `track_play.json` | scripted TRACK PLAY: 5-entry track chaining (slide/glide, ties, transpositions, track wrap), START/STOP; 642 events, EEPROM byte-exact |
 | `settings_channel.json` | scripted FUNCTION+CH channel pages: out channel 12 -> 15, in channel 17 (omni), EEPROM `0x3081/0x3082`, playback with MIDI OUT on channel 15 and STOP CC123 on channel 1; 51/51 non-LED events exact, EEPROM byte-exact (LED masked) |

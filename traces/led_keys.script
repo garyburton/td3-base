@@ -1,0 +1,9 @@
+# led_keys: unmasked LED composition for FUNCTION page and held keyboard note key.
+init 1527 0x400 0x200
+wait 40
+down 3
+wait 100
+up 3
+wait 80
+key 4 120 80
+wait 80
