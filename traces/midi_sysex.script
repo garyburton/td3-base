@@ -1,0 +1,14 @@
+# midi_sysex: DIN SysEx settings writes (0x1B source, 0x1A rate, 0x0E channels), echo, read-all
+init 1527 0x400 0x600
+# clock source = MIDI (1)
+rx F0 00 20 32 00 01 0A 1B 01 F7
+wait 40
+# clock rate = 48PPQ (3)
+rx F0 00 20 32 00 01 0A 1A 03 F7
+wait 40
+# out channel = 11 (0x0B), in channel = 16 (omni)
+rx F0 00 20 32 00 01 0A 0E 00 0B 10 F7
+wait 40
+# read-all request 0x75: DIN soft-thru echo, response is USB-only
+rx F0 00 20 32 00 01 0A 75 F7
+wait 40

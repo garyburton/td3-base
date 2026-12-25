@@ -21,7 +21,7 @@
 #define MAX_ACT 256
 
 typedef struct { uint16_t cv; uint32_t led; uint8_t gate, accent, slide; } snap_t;
-typedef struct { char op[16]; long a, b, c; } act_t;
+typedef struct { char op[16]; long a, b, c; uint8_t rx[32]; uint8_t nrx; } act_t;
 
 static snap_t g_cur;
 static uint8_t g_midi[256];
@@ -127,6 +127,21 @@ int main(int argc, char **argv)
             continue;
         }
         act_t a; memset(&a, 0, sizeof a);
+        if (!strcmp(op, "rx")) {
+            strcpy(a.op, "rx");
+            char *q = p + 2;
+            while (*q) {
+                while (*q == ' ' || *q == '\t') q++;
+                if (!*q || *q == '\n' || *q == '#') break;
+                char *endp = NULL;
+                unsigned long v = strtoul(q, &endp, 16);
+                if (endp == q) break;
+                if (a.nrx < sizeof a.rx) a.rx[a.nrx++] = (uint8_t)(v & 0xff);
+                q = endp;
+            }
+            if (n_act < MAX_ACT) acts[n_act++] = a;
+            continue;
+        }
         int got = sscanf(p, "%15s %li %li %li", a.op, &a.a, &a.b, &a.c);
         if (got < 2) continue;
         if (!strcmp(a.op, "init")) {
@@ -219,6 +234,8 @@ int main(int argc, char **argv)
             td3_set_adc(&g_t, (uint8_t)a->a, (uint32_t)a->b);
             emit_changes(g_u);
             run_units((int)a->c);
+        } else if (!strcmp(a->op, "rx")) {
+            td3_midi_rx(&g_t, a->rx, a->nrx);
         }
     }
     emit_changes(g_u);

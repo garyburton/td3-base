@@ -723,13 +723,15 @@ static void seq_t13_tick(td3_t *t)
     }
 }
 
-static void seq_start(td3_t *t)
+static void seq_start_common(td3_t *t, int external)
 {
     if (t->seq.active) return;
     seq_set_tempo(t);
-    /* FUN_080066f8: MIDI Start + clock */
-    midi_send(t, 0xfa);
-    midi_send(t, 0xf8);
+    if (!external) {
+        /* FUN_080066f8: MIDI Start + clock */
+        midi_send(t, 0xfa);
+        midi_send(t, 0xf8);
+    }
     /* FUN_08005f58: start routine copies the global transpose (0x200003CC) to the player */
     t->seq.transpose = t->transpose_global;
 
@@ -758,11 +760,26 @@ static void seq_start(td3_t *t)
 
     /* START/STOP LED + clock owed: main loop sends one F8, then an immediate tick */
     publish_led(t);
-    t->seq.clock_pending = 1;
-    drain_clock(t);
-    seq_t13_tick(t);
-    drain_clock(t);
-    t->seq.next_tick13 = t->now + seq_period(t);
+    if (!external) {
+        t->seq.clock_pending = 1;
+        drain_clock(t);
+        seq_t13_tick(t);
+        drain_clock(t);
+        t->seq.next_tick13 = t->now + seq_period(t);
+    } else {
+        t->seq.clock_pending = 0;
+        t->seq.next_tick13 = 0;
+    }
+}
+
+static void seq_start(td3_t *t)
+{
+    seq_start_common(t, 0);
+}
+
+static void seq_start_external(td3_t *t)
+{
+    seq_start_common(t, 1);
 }
 
 static void seq_stop(td3_t *t)
@@ -780,6 +797,296 @@ static void seq_stop(td3_t *t)
     t->seq.clock_pending = 0;
     t->seq.f8_due = 0;
     publish_led(t);
+}
+
+/* ------------------------------------------------------- DIN MIDI IN / sync */
+static void enter_note(td3_t *t, int note);
+static void midi_send_echo(td3_t *t, const uint8_t *b, uint32_t n)
+{
+    for (uint32_t i = 0; i < n; i++) midi_send(t, b[i]);
+}
+
+/* One external MIDI clock tick = TIMER13 ISR body without clock output/owes */
+static void seq_t13_tick_ext(td3_t *t)
+{
+    if (t->seq.step == 1) seq_apply_limits(t);
+    if (t->seq.sub_cur >= t->seq.sub_limit) {
+        t->seq.sub_cur = 0;
+        seq_sub_wrap(t);
+        seq_blink(t);
+    } else {
+        t->seq.sub_cur++;
+    }
+}
+
+/* START/STOP key while clock source is external (MIDI/USB/TRIG): arm or stop
+ * without emitting transport; LED lights but no pattern plays until clocks. */
+static void ext_key_start(td3_t *t)
+{
+    if (t->seq.active) {
+        t->seq.active = 0;
+        t->ext_state = 0;
+        t->ext_key_armed = 0;
+        if (t->seq.note_active) seq_note_off(t);
+        if (t->gate) { t->gate = 0; publish_gate(t); }
+        if (t->accent) { t->accent = 0; publish_accent(t); }
+        t->seq.slide_pending = 0;
+        t->seq.slide_state = 0;
+        t->seq.glide_active = 0;
+        t->seq.clock_pending = 0;
+        t->seq.f8_due = 0;
+        t->seq.next_tick13 = 0;
+        publish_led(t);
+        return;
+    }
+    t->seq.active = 1;
+    t->ext_state = 0;
+    t->ext_key_armed = 1;
+    t->seq.step = 0;
+    t->seq.note_idx = 0;
+    t->seq.half = 0;
+    t->seq.sub_cur = 0;
+    t->seq.blink_cur = 0;
+    t->seq.transpose = t->transpose_global;
+    seq_apply_limits(t);
+    t->seq.next_tick13 = 0;
+    t->seq.clock_pending = 0;
+    t->seq.f8_due = 0;
+    publish_led(t);
+}
+
+static void midi_ext_fa(td3_t *t)
+{
+    if (t->settings[11] != 1u) return;
+    if (t->seq.active) return;
+    t->ext_state = 1;
+    t->ext_key_armed = 0;
+    t->seq.step = 0;
+    t->seq.note_idx = 0;
+    t->seq.half = 0;
+    t->seq.sub_cur = 0;
+    t->seq.blink_cur = 0;
+    t->seq.transpose = t->transpose_global;
+}
+
+static void midi_ext_fb(td3_t *t)
+{
+    if (t->settings[11] != 1u) return;
+    if (t->seq.active) return;
+    t->ext_state = 2;
+    t->ext_key_armed = 0;
+    t->seq.active = 1;
+    t->seq.next_tick13 = 0;
+    publish_led(t);
+}
+
+static void midi_ext_fc(td3_t *t)
+{
+    if (t->settings[11] != 1u) return;
+    if (!t->seq.active) { t->ext_state = 0; t->ext_key_armed = 0; return; }
+    t->seq.active = 0;
+    t->ext_state = 0;
+    t->ext_key_armed = 0;
+    if (t->seq.note_active) seq_note_off(t);
+    if (t->gate) { t->gate = 0; publish_gate(t); }
+    if (t->accent) { t->accent = 0; publish_accent(t); }
+    t->seq.slide_pending = 0;
+    t->seq.clock_pending = 0;
+    t->seq.f8_due = 0;
+    t->seq.next_tick13 = 0;
+    publish_led(t);
+}
+
+static void midi_ext_f8(td3_t *t)
+{
+    if (t->settings[11] != 1u) return;
+    if (t->ext_state == 1) {
+        t->ext_state = 2;
+        t->ext_key_armed = 0;
+        seq_start_external(t);
+        return;
+    }
+    if (t->seq.active && t->ext_key_armed) {
+        /* key-start pre-roll: first F8 performs the half-step trigger */
+        t->ext_key_armed = 0;
+        t->seq.sub_cur = 0;
+        seq_sub_wrap(t);
+        seq_blink(t);
+        t->seq.sub_cur = 0;
+        return;
+    }
+    if (t->seq.active) seq_t13_tick_ext(t);
+}
+
+static void midi_live_gate_on(td3_t *t, uint8_t accent)
+{
+    if (t->midi_gate_free > t->now) {
+        t->midi_gate_pending = 1;
+        t->midi_pending_accent = accent;
+        t->midi_gate_due = t->midi_gate_free;
+        return;
+    }
+    t->midi_gate_pending = 0;
+    t->accent = accent;
+    publish_accent(t);
+    t->gate = 1;
+    publish_gate(t);
+}
+
+static void midi_live_note_on(td3_t *t, uint8_t midi_note, uint8_t vel)
+{
+    int pitch = (int)midi_note - 0x0c;
+    t->midi_live_note = midi_note;
+    t->midi_live_active = 1;
+    cv_set_note(t, pitch);
+    midi_live_gate_on(t, (uint8_t)(vel > 0x60u ? 1u : 0u));
+    if (t->ui == TD3_UI_PITCH) {
+        /* In PITCH MODE incoming notes edit the pattern like keyboard entry. */
+        int pn = pitch;
+        if (pn < TD3_NOTE_MIN) pn = TD3_NOTE_MIN;
+        if (pn > TD3_NOTE_MAX) pn = TD3_NOTE_MAX;
+        enter_note(t, pn);
+    }
+}
+
+static void midi_live_note_off(td3_t *t, uint8_t midi_note)
+{
+    if (!t->midi_live_active) return;
+    if (midi_note != t->midi_live_note) return;
+    t->midi_live_active = 0;
+    t->midi_gate_pending = 0;
+    if (t->gate) { t->gate = 0; publish_gate(t); }
+    if (t->accent) { t->accent = 0; publish_accent(t); }
+    t->midi_gate_free = t->now + TD3_MIDI_NOTE_GAP_CYCLES + 1u;
+}
+
+static void midi_handle_channel(td3_t *t, const uint8_t *m, uint32_t len)
+{
+    (void)len;
+    uint8_t status = m[0], hi = status & 0xf0u, ch = status & 0x0fu;
+    if (t->settings[1] < 16u && ch != (t->settings[1] & 0x0fu)) return;
+    if (hi == 0x90u) {
+        if (m[2] == 0) midi_live_note_off(t, m[1]);
+        else midi_live_note_on(t, m[1], m[2]);
+    } else if (hi == 0x80u) {
+        midi_live_note_off(t, m[1]);
+    } else if (hi == 0xb0u) {
+        if (m[1] == 0x7bu || m[1] == 0x78u) {
+            t->midi_gate_pending = 0;
+            if (t->gate) { t->gate = 0; publish_gate(t); }
+            if (t->accent) { t->accent = 0; publish_accent(t); }
+            t->midi_live_active = 0;
+            t->midi_gate_free = t->now + TD3_MIDI_NOTE_GAP_CYCLES + 1u;
+        }
+    }
+}
+
+static void midi_handle_sysex(td3_t *t)
+{
+    static const uint8_t hdr[7] = { 0xf0, 0x00, 0x20, 0x32, 0x00, 0x01, 0x0a };
+    if (t->midi_sysex_len < 8) return;
+    for (int i = 0; i < 7; i++) if (t->midi_sysex[i] != hdr[i]) return;
+    uint8_t cmd = t->midi_sysex[7];
+    /* DIN drops SysEx while the sequencer runs or in TIME MODE / calibration. */
+    if (t->seq.active || t->ui == TD3_UI_TIME) return;
+    switch (cmd) {
+    case 0x1b: /* clock source 0..3 */
+        if (t->midi_sysex_len >= 9 && t->midi_sysex[8] < 4u) {
+            settings_write(t, 11, t->midi_sysex[8]);
+        }
+        break;
+    case 0x1a: /* clock rate 0..3 */
+        if (t->midi_sysex_len >= 9 && t->midi_sysex[8] < 4u) {
+            settings_write(t, 10, t->midi_sysex[8]);
+        }
+        break;
+    case 0x0e: /* channels: 0E 00 <out 0..15> <in 0..16> */
+        if (t->midi_sysex_len >= 11 && t->midi_sysex[9] < 16u && t->midi_sysex[10] < 17u) {
+            settings_write(t, 2, t->midi_sysex[9]);
+            settings_write(t, 1, t->midi_sysex[10]);
+        }
+        t->midi_sysex_echo_block = 1;
+        break;
+    case 0x75: /* read-all: response is USB-only; suppress echo like stock */
+        t->midi_sysex_echo_block = 1;
+        break;
+    default:
+        t->midi_sysex_echo_block = 1;
+        break;
+    }
+}
+
+static void midi_handle_realtime(td3_t *t, uint8_t b)
+{
+    switch (b) {
+    case 0xf8u: midi_ext_f8(t); break;
+    case 0xfau: midi_ext_fa(t); break;
+    case 0xfbu: midi_ext_fb(t); break;
+    case 0xfcu: midi_ext_fc(t); break;
+    default: break;
+    }
+}
+
+void td3_midi_rx(td3_t *t, const uint8_t *bytes, uint32_t n)
+{
+    for (uint32_t i = 0; i < n; i++) {
+        uint8_t b = bytes[i];
+        if (b >= 0xf8u) {
+            midi_handle_realtime(t, b);
+            midi_send_echo(t, &b, 1);
+            continue;
+        }
+        if (b == 0xf0u) {
+            t->midi_in_sysex = 1;
+            t->midi_sysex_len = 0;
+            t->midi_run_status = 0;
+            t->midi_ndata = 0;
+            t->midi_sysex[t->midi_sysex_len++] = b;
+            continue;
+        }
+        if (b == 0xf7u) {
+            if (t->midi_in_sysex) {
+                if (t->midi_sysex_len < TD3_MIDI_SYSEX_MAX)
+                    t->midi_sysex[t->midi_sysex_len++] = b;
+                t->midi_in_sysex = 0;
+                midi_handle_sysex(t);
+                if (!t->midi_sysex_echo_block)
+                    midi_send_echo(t, t->midi_sysex, t->midi_sysex_len);
+            }
+            continue;
+        }
+        if (b & 0x80u) {
+            if (t->midi_in_sysex) { t->midi_in_sysex = 0; }
+            if (b >= 0xf0u) { /* system common: ignore, clear running status */
+                t->midi_run_status = 0;
+                t->midi_ndata = 0;
+                midi_send_echo(t, &b, 1);
+                continue;
+            }
+            t->midi_run_status = b;
+            t->midi_ndata = 0;
+            uint8_t hi = b & 0xf0u;
+            t->midi_data_need = (hi == 0xc0u || hi == 0xd0u) ? 1u : 2u;
+            continue;
+        }
+        if (t->midi_in_sysex) {
+            if (t->midi_sysex_len < TD3_MIDI_SYSEX_MAX)
+                t->midi_sysex[t->midi_sysex_len++] = b;
+            continue;
+        }
+        if (!t->midi_run_status) continue;
+        if (t->midi_ndata < 2u) t->midi_data[t->midi_ndata++] = b;
+        if (t->midi_ndata >= t->midi_data_need) {
+            uint8_t msg[3];
+            msg[0] = t->midi_run_status;
+            msg[1] = t->midi_data[0];
+            msg[2] = (t->midi_data_need > 1u) ? t->midi_data[1] : 0;
+            uint32_t mlen = 1u + t->midi_data_need;
+            midi_handle_channel(t, msg, mlen);
+            midi_send_echo(t, msg, mlen);
+            t->midi_ndata = 0;
+        }
+    }
 }
 
 /* --------------------------------------------------------------- lifecycle */
@@ -1197,7 +1504,8 @@ static void ui_command(td3_t *t, uint8_t id)
             }
         } else {
             if (t->mode == TD3_MODE_PATTERN_WRITE && t->pattern_dirty) save_pattern(t);
-            if (!t->seq.active) seq_start(t);
+            if (t->settings[11] != 0u) ext_key_start(t);
+            else if (!t->seq.active) seq_start(t);
             else seq_stop(t);
         }
         break;
@@ -1287,6 +1595,14 @@ void td3_run_cycles(td3_t *t, uint64_t cycles)
     uint64_t end = t->now + cycles;
     for (;;) {
         if (t->settings_ui && t->now >= t->settings_until) settings_close(t);
+        if (t->midi_gate_pending && t->midi_gate_due <= t->now) {
+            t->midi_gate_pending = 0;
+            t->accent = t->midi_pending_accent;
+            publish_accent(t);
+            t->gate = 1;
+            publish_gate(t);
+            continue;
+        }
         if (t->seq.f8_due && t->seq.f8_due <= t->now) {
             t->seq.f8_due = 0;
             drain_clock(t);
@@ -1321,6 +1637,7 @@ void td3_run_cycles(td3_t *t, uint64_t cycles)
 
         uint64_t next = end;
         if (t->settings_ui && t->settings_until < next) next = t->settings_until;
+        if (t->midi_gate_pending && t->midi_gate_due < next) next = t->midi_gate_due;
         if (t->seq.f8_due && t->seq.f8_due < next) next = t->seq.f8_due;
         if (t->start_pending && t->start_pending_at < next) next = t->start_pending_at;
         if (t->next_scan && t->next_scan < next) next = t->next_scan;

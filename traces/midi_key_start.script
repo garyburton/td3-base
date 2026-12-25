@@ -1,0 +1,28 @@
+# midi_key_start: clock source MIDI, local START key then F8 clocks (pre-roll phase)
+init 1527 0xe00 0x600
+# clock source = MIDI (1)
+rx F0 00 20 32 00 01 0A 1B 01 F7
+wait 40
+# local START/STOP key (hold past 75 ms delay); LED lights, no output
+key 1 250 60
+# F8 clocks: first note appears on the 4th clock
+rx F8
+wait 20
+rx F8
+wait 20
+rx F8
+wait 20
+rx F8
+wait 20
+rx F8
+wait 20
+rx F8
+wait 20
+rx F8
+wait 20
+rx F8
+wait 20
+rx F8
+wait 20
+rx F8
+wait 20

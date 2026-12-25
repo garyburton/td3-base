@@ -1,0 +1,41 @@
+# midi_notes: DIN MIDI notes, velocity accent threshold, channel filter, omni, soft-thru echo
+init 1527 0x400 0x600
+# MIDI note 60 (C4) velocity 100 (>0x60 threshold) -> internal note 0x30, accent on
+rx 90 3c 64
+wait 40
+rx 80 3c 00
+wait 30
+# velocity 0x60 (96) = no accent
+rx 90 3e 60
+wait 40
+rx 80 3e 00
+wait 30
+# set MIDI in-channel = 2 (0x0E 00 out=0 in=1); out stays channel 1
+rx F0 00 20 32 00 01 0A 0E 00 00 01 F7
+wait 40
+# channel 1 ignored (still echoed)
+rx 90 3c 64
+wait 30
+# channel 2 accepted (status 0x91)
+rx 91 3c 64
+wait 40
+rx 81 3c 00
+wait 30
+# in-channel = 16 = omni (0x10)
+rx F0 00 20 32 00 01 0A 0E 00 00 10 F7
+wait 40
+# omni accepts channel 11 (status 0x9A)
+rx 9A 40 64
+wait 40
+rx 8A 40 00
+wait 30
+# velocity 0 Note On acts as note off
+rx 90 3c 64
+wait 30
+rx 90 3c 00
+wait 30
+# channel 2 note on/off still accepted under omni
+rx 91 3c 64
+wait 30
+rx 81 3c 00
+wait 30

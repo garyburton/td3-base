@@ -71,6 +71,9 @@ enum { TD3_SECTION_A = 0, TD3_SECTION_B = 1 };
 /* Settings pages close after 3 s; a channel digit extends that to 5 s. */
 #define TD3_SETTINGS_CLOSE_CYCLES ((uint64_t)TD3_SCAN_CYCLES * 600u)
 #define TD3_SETTINGS_DIGIT_CYCLES ((uint64_t)TD3_SCAN_CYCLES * 1000u)
+/* Live MIDI note gate is held off until 22 ms after the previous note-off. */
+#define TD3_MIDI_NOTE_GAP_CYCLES ((uint64_t)TD3_CPU_HZ * 22u / 1000u)
+#define TD3_MIDI_SYSEX_MAX 128u
 
 /* TIMER14 glide tick: PSC 0, CAR 0x419F (100 us, 5 ticks per trace unit) */
 #define TD3_T14_CYCLES 16800u
@@ -185,6 +188,24 @@ typedef struct td3 {
     uint8_t settings_pending1;        /* first digit 1 held for two-digit channel entry */
     uint64_t settings_until;          /* auto-close deadline (cycles) */
 
+    /* DIN MIDI IN parser + live note + external clock transport */
+    uint8_t midi_run_status;          /* running channel status (0 = none) */
+    uint8_t midi_in_sysex;            /* collecting F0..F7 */
+    uint8_t midi_sysex[TD3_MIDI_SYSEX_MAX];
+    uint8_t midi_sysex_len;
+    uint8_t midi_data[2];
+    uint8_t midi_ndata;
+    uint8_t midi_data_need;
+    uint8_t midi_sysex_echo_block;    /* stock 0x20000504: suppress SysEx echo after 0E/75 */
+    uint8_t midi_live_note;           /* last MIDI note received */
+    uint8_t midi_live_active;         /* live note on, waiting for note-off */
+    uint8_t midi_gate_pending;        /* gate held off by previous note-off gap */
+    uint8_t midi_pending_accent;
+    uint64_t midi_gate_due;
+    uint64_t midi_gate_free;          /* gate may rise at this time (note-off + 22 ms) */
+    uint8_t ext_state;                /* 0 stopped, 1 FA-armed, 2 external clock running */
+    uint8_t ext_key_armed;            /* START key armed, waiting for first F8 (pre-roll) */
+
     td3_seq_t seq;
 
     uint16_t cv;
@@ -205,6 +226,7 @@ uint16_t td3_note_to_cv(int note);
 void td3_init(td3_t *t, const td3_io_t *io, uint8_t *eeprom, size_t eeprom_len);
 void td3_set_adc(td3_t *t, uint8_t ch, uint32_t value);
 void td3_key_raw(td3_t *t, uint8_t id, uint8_t down); /* debounced matrix event */
+void td3_midi_rx(td3_t *t, const uint8_t *bytes, uint32_t n); /* DIN MIDI IN bytes */
 void td3_run_cycles(td3_t *t, uint64_t cycles);
 
 #endif /* TD3_H */

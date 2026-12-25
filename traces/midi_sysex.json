@@ -1,0 +1,114 @@
+{
+ "format": "td3-base golden trace v1",
+ "scenario": "midi_sysex",
+ "description": "Mode/edit-command trace: pattern editing, saving and storage operations",
+ "units_per_ms": 2,
+ "led_flash_mask": "0xffffff",
+ "time_tolerance": 64,
+ "led_time_tolerance": 64,
+ "cv_value_tolerance": 0,
+ "script": "midi_sysex.script",
+ "timer14_period": 16800,
+ "timer14_phase_cycles": 0,
+ "scan_phase_cycles": 0,
+ "unit_cycles": 84000,
+ "initial": {
+  "led": "0x4b",
+  "cv": "0x20cf",
+  "gate": 0,
+  "accent": 0,
+  "slide": 0,
+  "eeprom": "a46f3e02d87f48333b7955ea0f666ced51e492b0481bb79e2816801014c9aa9f"
+ },
+ "events": [
+  {
+   "u": 7,
+   "midi": "f0"
+  },
+  {
+   "u": 7,
+   "midi": "00"
+  },
+  {
+   "u": 7,
+   "midi": "20"
+  },
+  {
+   "u": 7,
+   "midi": "32"
+  },
+  {
+   "u": 7,
+   "midi": "00"
+  },
+  {
+   "u": 7,
+   "midi": "01"
+  },
+  {
+   "u": 7,
+   "midi": "0a"
+  },
+  {
+   "u": 7,
+   "midi": "1b"
+  },
+  {
+   "u": 7,
+   "midi": "01"
+  },
+  {
+   "u": 7,
+   "midi": "f7"
+  },
+  {
+   "u": 47,
+   "midi": "f0"
+  },
+  {
+   "u": 47,
+   "midi": "00"
+  },
+  {
+   "u": 47,
+   "midi": "20"
+  },
+  {
+   "u": 47,
+   "midi": "32"
+  },
+  {
+   "u": 47,
+   "midi": "00"
+  },
+  {
+   "u": 47,
+   "midi": "01"
+  },
+  {
+   "u": 47,
+   "midi": "0a"
+  },
+  {
+   "u": 47,
+   "midi": "1a"
+  },
+  {
+   "u": 47,
+   "midi": "03"
+  },
+  {
+   "u": 47,
+   "midi": "f7"
+  }
+ ],
+ "final": {
+  "led": "0x4b",
+  "cv": "0x20cf",
+  "gate": 0,
+  "accent": 0,
+  "slide": 0,
+  "eeprom": "9fcfe9bcb108a561c67069c0676f07c625e29e52cd722af1262a5f9f1e542cb8"
+ },
+ "eeprom": "eeprom_midi_sysex.bin"
+}

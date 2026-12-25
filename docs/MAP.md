@@ -95,8 +95,31 @@ slice 5 below.
   CH and ACCENT/SLIDE; SYNC shows selectors 1..8 with source/rate flashing (page LED blink timing
   approximated; settings traces mask LED events like edit traces). Traces: `settings_channel`
   (51/51 non-LED events exact incl. MIDI channel-15 notes/offs and EEPROM bytes),
-  `settings_sync_select` (`0x308A/B` writes, EEPROM-exact), `settings_sync` (46/46 non-LED events
+  `settings_sync_select` (`0x308A/B` writes, EEPROM-exact),  `settings_sync` (46/46 non-LED events
   exact: sync page timeout close then pattern playback + EEPROM restored).
+
+- slice 7 (DIN MIDI IN / external sync): stock uses USART0 RX into a 300-byte circular DMA ring at
+  `0x20000F80` (DMA channel 2, paddr `0x40013824`); main loop `FUN_08009d80` drains by comparing
+  `300 - DMA_CH2CNT` with read index at `0x2000049C`, feeding byte parser `FUN_08009b00` →
+  `FUN_080061f0`; SysEx accumulates in `FUN_080085b4` to `FUN_0800a148`. The board model has
+  `midiRx(bytes)` for this path. Parser features: running status, channel messages, realtime
+  F8/FA/FB/FC, SysEx, soft-thru echo to DIN OUT (except SysEx echo suppressed after commands that
+  set stock flag `0x20000504`, e.g. `0x0E`/`0x75`; `0x1B`/`0x1A` echo). Channel filter uses
+  settings byte1 (0..15 channel, 16 = omni); ignored messages still echo. Live MIDI notes play
+  CV/gate in all modes (note = MIDI−12; velocity > `0x60` → accent; repeated note-on within 22 ms
+  of a note-off holds gate off until note-off+44 trace units; vel-0 Note On = note-off) and in
+  PITCH MODE also edit the pattern. SysEx `0x1B` source, `0x1A` rate, `0x0E 00 <out> <in>`
+  write EEPROM settings; DIN SysEx is dropped while sequencer runs or in TIME MODE/calibration;
+  `0x75`/`0x77`/`0x78` responses/patterns are USB-only. External clock (source byte11 = 1 MIDI on
+  DIN): FA arms; first F8 starts playback (initial step played, no FA/F8 transport output); each
+  F8 advances the same tick wheel (3 ticks per straight sub-step) with stock F8 echo; FC stops
+  and silences without CC123/FC output, preserving position; FB resumes; local START/STOP with
+  external source lights LED and arms a 4-F8 pre-roll (first F8 half-step trigger, first note on
+  4th F8). Port state lives in `td3_t` (`midi_*`, `ext_*`), parser `td3_midi_rx()`, external clock
+  helpers after `seq_stop()`; `rx <hex bytes>` script lines drive both recorder and runner.
+  Traces: `midi_notes`, `midi_sysex`, `midi_sync`, `midi_key_start` (non-LED events exact,
+  EEPROM byte-exact). Remaining MIDI gaps: USB MIDI device (settings replies/0x77/0x78 patterns),
+  PITCH-mode MIDI note encoding detail, CC/pitch-bend handling, TRIG sync input, MIDI clock rate.
 
 Trace method notes: golden traces from a mid-run snapshot carry the stock's tick phases.
 `play_long.phases` / `play_up.phases` supply the port's scan-tick and TIMER14 phase alignment

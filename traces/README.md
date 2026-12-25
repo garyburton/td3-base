@@ -32,6 +32,10 @@ pattern's LED) and are masked out by `tools/trace_diff.mjs`; all other bits must
 | `settings_channel.json` | scripted FUNCTION+CH channel pages: out channel 12 -> 15, in channel 17 (omni), EEPROM `0x3081/0x3082`, playback with MIDI OUT on channel 15 and STOP CC123 on channel 1; 51/51 non-LED events exact, EEPROM byte-exact (LED masked) |
 | `settings_sync.json` | scripted BACK+WRITE/NEXT sync page: source/rate selects, 3 s timeout close, then pattern select + playback; 46/46 non-LED events exact (LED masked) |
 | `settings_sync_select.json` | scripted sync page source/rate EEPROM writes (`0x308A/B`) ending on USB / 48PPQ; EEPROM-exact (LED masked) |
+| `midi_notes.json` | DIN MIDI notes: velocity/accent threshold (`>0x60`), 44-unit gate hold-off after note-off, channel filter (in=2), omni (in=16), vel-0 note-off, soft-thru echo; 66/66 events exact, EEPROM byte-exact |
+| `midi_sysex.json` | DIN SysEx writes `0x1B` source=MIDI, `0x1A` rate=48PPQ, `0x0E` out=11/in=omni and `0x75` read-all echo suppression; 20/20 events exact, EEPROM byte-exact |
+| `midi_sync.json` | external MIDI clock (source=MIDI): FA + F8 clocks, FC stop, FB continue + clocks; 65/65 non-LED events exact (LED masked) |
+| `midi_key_start.json` | clock source MIDI + local START key prior to F8 clocks (4-clock pre-roll); 34/34 non-LED events exact (LED masked) |
 | `edit_pitch.script`, `edit_ops.script`, `track_*.script`, `settings_*.script` | key/adc scripts shared by `emu/record_edit.mjs` and `tests/edit_run.c` |
 | `play_long.phases`, `play_up.phases`, `edit_*.phases`, `track_*.phases`, `settings_*.phases` | trace config for the runner: phase hints plus scenario/eeprom/script/mask/tolerances |
 | `boot_eeprom.bin/.json` | EEPROM contents after blank-EEPROM boot (defaults + 64 patterns) |
@@ -39,6 +43,7 @@ pattern's LED) and are masked out by `tools/trace_diff.mjs`; all other bits must
 | `track_fixture.bin` | EEPROM fixture for track traces (blocks 1/2/3/11 + track 0 = 5 entries) |
 | `eeprom_track_write.bin`, `eeprom_track_play.bin` | EEPROM after each track scenario |
 | `eeprom_settings_channel.bin`, `eeprom_settings_sync.bin`, `eeprom_settings_sync_select.bin` | EEPROM after each settings scenario |
+| `eeprom_midi_notes.bin`, `eeprom_midi_sysex.bin`, `eeprom_midi_sync.bin`, `eeprom_midi_key_start.bin` | EEPROM after each MIDI scenario |
 
 Event traces (`play_pattern`, `play_long`, `play_up`): `press_events` cover the 250-unit key
 hold, `run_events` the units after release (offset by `press_units` when merged). The differ

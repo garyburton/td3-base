@@ -1,0 +1,174 @@
+{
+ "format": "td3-base golden trace v1",
+ "scenario": "midi_key_start",
+ "description": "Mode/edit-command trace: pattern editing, saving and storage operations",
+ "units_per_ms": 2,
+ "led_flash_mask": "0xffffff",
+ "time_tolerance": 64,
+ "led_time_tolerance": 64,
+ "cv_value_tolerance": 0,
+ "script": "midi_key_start.script",
+ "timer14_period": 16800,
+ "timer14_phase_cycles": 0,
+ "scan_phase_cycles": 0,
+ "unit_cycles": 84000,
+ "initial": {
+  "led": "0x4b",
+  "cv": "0x20cf",
+  "gate": 0,
+  "accent": 0,
+  "slide": 0,
+  "eeprom": "a46f3e02d87f48333b7955ea0f666ced51e492b0481bb79e2816801014c9aa9f"
+ },
+ "events": [
+  {
+   "u": 7,
+   "midi": "f0"
+  },
+  {
+   "u": 7,
+   "midi": "00"
+  },
+  {
+   "u": 7,
+   "midi": "20"
+  },
+  {
+   "u": 7,
+   "midi": "32"
+  },
+  {
+   "u": 7,
+   "midi": "00"
+  },
+  {
+   "u": 7,
+   "midi": "01"
+  },
+  {
+   "u": 7,
+   "midi": "0a"
+  },
+  {
+   "u": 7,
+   "midi": "1b"
+  },
+  {
+   "u": 7,
+   "midi": "01"
+  },
+  {
+   "u": 7,
+   "midi": "f7"
+  },
+  {
+   "u": 194,
+   "led": "0x40004f"
+  },
+  {
+   "u": 350,
+   "midi": "f8"
+  },
+  {
+   "u": 370,
+   "midi": "f8"
+  },
+  {
+   "u": 390,
+   "midi": "f8"
+  },
+  {
+   "u": 410,
+   "cv": "0x14eb"
+  },
+  {
+   "u": 410,
+   "gate": 1
+  },
+  {
+   "u": 410,
+   "midi": "90"
+  },
+  {
+   "u": 410,
+   "midi": "21"
+  },
+  {
+   "u": 410,
+   "midi": "50"
+  },
+  {
+   "u": 410,
+   "midi": "f8"
+  },
+  {
+   "u": 430,
+   "midi": "f8"
+  },
+  {
+   "u": 450,
+   "midi": "f8"
+  },
+  {
+   "u": 470,
+   "gate": 0
+  },
+  {
+   "u": 470,
+   "midi": "80"
+  },
+  {
+   "u": 470,
+   "midi": "21"
+  },
+  {
+   "u": 470,
+   "midi": "40"
+  },
+  {
+   "u": 470,
+   "midi": "f8"
+  },
+  {
+   "u": 490,
+   "midi": "f8"
+  },
+  {
+   "u": 510,
+   "midi": "f8"
+  },
+  {
+   "u": 530,
+   "cv": "0x21de"
+  },
+  {
+   "u": 530,
+   "gate": 1
+  },
+  {
+   "u": 530,
+   "midi": "90"
+  },
+  {
+   "u": 530,
+   "midi": "2e"
+  },
+  {
+   "u": 530,
+   "midi": "50"
+  },
+  {
+   "u": 530,
+   "midi": "f8"
+  }
+ ],
+ "final": {
+  "led": "0x40004f",
+  "cv": "0x21de",
+  "gate": 1,
+  "accent": 0,
+  "slide": 0,
+  "eeprom": "607f1ba0d8e8d43784530e163f0dcba6d8b5404c2b0a1f039273c1675334f4e8"
+ },
+ "eeprom": "eeprom_midi_key_start.bin"
+}

@@ -1,0 +1,54 @@
+# midi_sync: external MIDI clock (source=MIDI) remote start/clock/stop/continue
+init 1527 0xe00 0x600
+# clock source = MIDI (1)
+rx F0 00 20 32 00 01 0A 1B 01 F7
+wait 40
+# remote start arm (FA) then F8 clocks
+rx FA
+wait 20
+rx F8
+wait 20
+rx F8
+wait 20
+rx F8
+wait 20
+rx F8
+wait 20
+rx F8
+wait 20
+rx F8
+wait 20
+rx F8
+wait 20
+rx F8
+wait 20
+rx F8
+wait 20
+rx F8
+wait 20
+rx F8
+wait 20
+rx F8
+wait 20
+# remote stop (FC)
+rx FC
+wait 20
+# remote continue (FB) then F8 clocks
+rx FB
+wait 20
+rx F8
+wait 20
+rx F8
+wait 20
+rx F8
+wait 20
+rx F8
+wait 20
+rx F8
+wait 20
+rx F8
+wait 20
+rx F8
+wait 20
+rx F8
+wait 20
