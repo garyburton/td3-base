@@ -38,7 +38,7 @@ pattern's LED) and are masked out by `tools/trace_diff.mjs`; all other bits must
 | `led_keys.json` | unmasked LED parity: FUNCTION page includes selected pattern slot LED, key scan seeds pattern LED blink phase; 2 events exact |
 | `led_pitch.json` | unmasked LED parity: PITCH/TIME page entry/exit and held white-key note LEDs (all 8 keys); 35 events exact |
 | `led_slot.json` | unmasked LED parity: pattern-select key seeds slot LED blink phase and retains slot LED; PITCH held-note LEDs; 13 events exact |
-| `led_blink.json` | unmasked LED parity: edit-mode slot LED one-shot 260 ms timeout turns off without playback; 2 events exact |
+| `led_blink.json` | unmasked LED parity: edit-mode slot LED blink seeding/toggle; 2 events exact |
 | `led_settings.json` | unmasked LED parity: FUNCTION+CH out/in channel page words and release-time digit updates; 4 events exact |
 | `led_sync.json` | unmasked LED parity: sync settings page steady 0x56ac03 and immediate BACK+WRITE/NEXT page open; 1 event exact |
 | `led_long.json` | unmasked LED parity: edit slot LED continuing blink (first toggle 520 units, then 600-unit half-period); 4 events exact |
@@ -101,11 +101,11 @@ node record_edit.mjs /workspace/td3-base/traces edit_ops     # scripted storage 
 node record_edit.mjs /workspace/td3-base/traces track_write  # TRACK WRITE trace
 node record_edit.mjs /workspace/td3-base/traces track_play   # TRACK PLAY trace
 ```
-Edit traces use `led_flash_mask: "0xffffff"` (all LED events ignored) because the stock LED
-display refresh runs on its own cadence and its FUNCTION-page LED word varies with slot/section;
-they verify EEPROM hashes, CV/gate/accent/slide and MIDI event streams instead (`edit_pitch`
-values are exact with max 6-unit timing delta; `edit_ops` verifies two byte-exact EEPROM
-transitions). LED page/refresh timing is a known approximation left for a later LED pass.
+LED parity is unmasked (`led_flash_mask: "0x0"`) for all panel/edit/track/settings_channel/
+settings_sync/service traces; the remaining masks on some `midi_*`/`usb_*`/`service_tuning` and
+`settings_sync_select` traces are trace-level masks only (their event/CV/MIDI/EEPROM data is
+exact). Edit traces verify EEPROM hashes, CV/gate/accent/slide and MIDI streams alongside LED
+events.
 After recording an event trace with glide segments, verify the within-bin `scan_phase_cycles`
 hint (recorder defaults to bin+0.17 units; the calibrated values are 8.17 for `play_long` and
 4.20 for `play_up`) by checking that the first glide CV sample's tick count matches stock; then

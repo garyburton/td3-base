@@ -5,7 +5,7 @@ official 1.3.7 image) with **1:1 functional parity**, intended as the TD-3 equiv
 `fm1-base`: a reusable base layer that custom firmwares build on (as a git submodule) and that
 also compiles for the browser (WASM + AudioWorklet), like the fm1 web emulator.
 
-Status: **slices 1–48 done (host, parity)** — the C port reproduces all golden traces recorded
+Status: **slices 1–48 done (host parity + web/WASM + ARM firmware)** — the C port reproduces all golden traces recorded
 from the stock 1.3.7 firmware via `tools/parity.sh`:
 - `panel_pitch`: knob decoders, key→note mapping, pitch CV formula, PITCH/TIME/FUNCTION modes,
   octave modifiers, section A/B, LED composition (15/15 checkpoints).
@@ -31,8 +31,8 @@ from the stock 1.3.7 firmware via `tools/parity.sh`:
   EEPROM byte writes, timeout close, channel-routed MIDI OUT note statuses. `settings_channel`:
   51/51 non-LED event values exact, EEPROM byte-exact; `settings_sync` 46/46 non-LED events
   exact (sync page timeout close then pattern playback, EEPROM restored); `settings_sync_select`
-  EEPROM byte-exact (`0x308A=3`, `0x308B=2`). LED page blink timing is approximated and masked
-  in these traces.
+  EEPROM byte-exact (`0x308A=3`, `0x308B=2`). LED page blink timing is now exact/unmasked
+  for `settings_channel` and `settings_sync`; `settings_sync_select` keeps its LED mask.
 - `midi_notes` + `midi_sysex` + `midi_sync` + `midi_key_start`: DIN MIDI IN over the stock
   USART0-RX circular DMA ring (`0x20000F80`, 300 bytes): streaming parser/running status, channel
   filter/omni, live notes (44-unit gate hold-off after note-off, velocity > 0x60 = accent,
@@ -104,8 +104,8 @@ from the stock 1.3.7 firmware via `tools/parity.sh`:
 - `led_slot`: unmasked slot LED seeding/retention — pressing a pattern-select key seeds the
   blink phase and keeps the selected slot LED lit in normal mode; PITCH page shows held-note
   LEDs; 13 events exact.
-- `led_blink`: edit-mode slot LED is a one-shot ~260 ms timeout seeded by key press, then turns
-  off (not periodic); 2 events exact.
+- `led_blink` + `led_long`: edit-mode slot LED is a continuing blink seeded by key press
+  (first toggle 520/584 units, then 600-unit half-period); 2 + events exact.
 - `led_settings`: unmasked FUNCTION+CH channel page LED composition and release-time digit
   application (channel 12, SLIDE to in page, channel 17); 4 events exact.
 - `led_sync`: unmasked sync settings page — steady `0x56ac03` LED word and immediate page
@@ -127,27 +127,38 @@ from the stock 1.3.7 firmware via `tools/parity.sh`:
   START/STOP clears it, and FUNCTION is consumed while the channel page is open for the CH
   close combo. `midi_pitch`, `tap_write`, `settings_sync` now pass with `led_flash_mask 0`.
 - Track-mode LED composition: slot/START LEDs are published in TRACK PLAY/WRITE too, and a
-  valid track fixture seeds the initial slot LED; TRACK PLAY slot/section words now match
-  stock (remaining delta is section-B transition timing; TRACK WRITE selection words still
-  differ).
+  valid track fixture seeds the initial slot LED; TRACK PLAY/WRITE slot/section/selection
+  words and section-B timing match stock (both unmasked).
 - Section keys when already in that section clear the selected-slot LED; switching sections
   keeps it. `panel_pitch` now passes fully unmasked.
 - `edit_ops`: slot blink timer restarts on normal-mode key activity with a non-zero slot; FUNCTION-page CPY/PST chord redraws the full 0x1db word. Now unmasked.
 - `service_panel`: BACK/WRITE panel-test key masks and power-blink countdown sequence match; unmasked now.
 - `settings_channel`: FUNCTION page only in PATTERN WRITE; FUNCTION+CH closes on the next key scan path; START closes settings on press. Unmasked now.
-- `track_write`: held-key selection/release debounce, TRACK WRITE PITCH/transpose page, track-position FUNCTION page, CLEAR track reset, and STOP post-blink phase match. Unmasked now.
-- `track_play`: track-mode first blink half 520 units; track advance publishes section change at pattern end; track steps do not force slot LED off. Unmasked now.
-- `track_write`: held-key selection/release debounce, TRACK WRITE PITCH/transpose page, track-position FUNCTION page, CLEAR track reset, and STOP post-blink phase match. Unmasked now.
+- `track_write` + `track_play`: track-mode selection/debounce, PITCH/transpose page, track-position
+  FUNCTION page, CLEAR reset, STOP post-blink, track advance/section publish and section-B timing
+  all match stock; both unmasked.
 
-Next slices: boot/EEPROM init slice, remaining LED display refresh/page timing, then device HAL
-(GD32 + web WASM/AudioWorklet). MO descriptor selection deferred (not needed).
+Status: **slices 1–48 done**; parity is **45/45 MATCH** (40 golden traces + `boot_init` + web
+WASM smoke + browser engine smoke + ARM firmware smoke + SysEx round-trip). Boot/EEPROM init,
+web/WASM + board-compatible engine adapter, the live `/emu/` switch, GD32 Δ HAL, ARM firmware
+build, SysTick/ADC/I2C/USB device HAL, ARM smoke, `.syx` packaging and hardware bring-up docs are
+complete. TD-3-MO descriptor selection is deferred (not needed for this unit). Physical-board
+validation is the only remaining item: see `docs/DEVICE_BRINGUP.md`.
 
-## Layout (planned, mirroring fm1-base)
+## Layout
 
 ```
-base/device/   HAL: clock/RCC, SysTick, timers, GPIO, ADC+DMA, bit-banged I2C EEPROM, USART, USB
-base/app/      key scanner, LED driver, UI state machine, sequencer/pattern/track engine, MIDI
-app/           default app (stock behaviour)
+base/include/td3.h     public API/types (core state, IO callbacks, EEPROM backend hooks)
+base/app/              clean-room core: td3.c (UI/sequencer/storage/tracks/LED/MIDI), knobs.c,
+                       pitch.c, usb.c, boot.c
+base/device/           GD32F350 HAL: gd32.c (GPIO/I2C/LED/keys/CV/MIDI/ADC+DMA/SysTick),
+                       gd32_usb.c (DWC2-style USBFS device)
+firmware/              custom firmware entry, startup/linker
+web/                   td3_web.c WASM shim, td3-engine.js board adapter
+tests/                 host parity runners + boot_init + panel_pitch
+tools/                 parity.sh, trace_diff.mjs, web/engine/arm/syx smoke tests, td3fw.py
+traces/                golden traces, scripts, EEPROM fixtures
+docs/                  MAP.md (RE map/status), DEVICE_BRINGUP.md (hardware checklist)
 docs/MAP.md    1.3.7 firmware address -> td3-base module map (the porting checklist)
 traces/        golden traces from stock 1.3.7 (the parity oracle)
 tools/         trace recorder / differ (parity tests)

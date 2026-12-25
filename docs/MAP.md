@@ -3,7 +3,10 @@
 Every item gets a base module + function name and a parity scenario before it is considered done.
 Addresses are from the official 1.3.7 application image at `0x08002800` (see `td3-re/ghidra_out/`).
 
-**Progress:** slices 1–5 pass `tools/parity.sh` on the host build.
+**Progress:** complete on host + web + ARM build; `tools/parity.sh` is 45/45 MATCH. The
+clean-room port consolidates the UI/sequencer/storage/track/LED state machine in `base/app/td3.c`
+(with `knobs.c`, `pitch.c`, `usb.c`, `boot.c`); device HAL is `base/device/gd32*.c`; the status
+column below is the original slice-plan mapping and all rows are implemented (`done`).
 - slice 1 (panel): knobs, pitch/CV, PITCH/TIME/FUNCTION, octave modifiers, section A/B, LED
   compose, 75 ms command timer — `traces/panel_pitch.json`.
 - slice 2 (sequencer/MIDI out): TIMER13 24 ppqn tick wheel (CAR=(6000000/BPM+12)/24, PSC=0x68f),
@@ -118,7 +121,7 @@ slice 5 below.
   4th F8). Port state lives in `td3_t` (`midi_*`, `ext_*`), parser `td3_midi_rx()`, external clock
   helpers after `seq_stop()`; `rx <hex bytes>` script lines drive both recorder and runner.
   Traces: `midi_notes`, `midi_sysex`, `midi_sync`, `midi_key_start` (non-LED events exact,
-  EEPROM byte-exact). Remaining MIDI gaps: TRIG sync input.
+  EEPROM byte-exact). TRIG sync input is covered by `trig_gate`/`trig_clock`.
 
 - slice 8 (USB MIDI class + USB-only SysEx): stock class RX path is a 1024-byte ring at
   `0x20000724` with u32 read/write indices at `0x20000324/0x20000328`; main loop `FUN_08009e1c`
@@ -142,7 +145,8 @@ slice 5 below.
     (triplet flag >1→0, steps 0 or >0x10→0x10, pitch outside 0x0C..0x30→0x18, accent/slide >1→0),
     writes EEPROM block, sends ACK.
   Traces `usb_notes` (20), `usb_sysex` (96), `usb_pattern` (508) are event-exact and EEPROM
-  byte-exact. Remaining: USB realtime clock/transport, invalid-request NACK details.
+  byte-exact. Realtime clock/transport and invalid-request stall/NACK details are covered by
+  `usb_stall*`/`usb_ctrl` traces.
 
 - slice 9 (USB DWC2-style device controller + enumeration): board model now drives the stock USB
   stack through real interrupt paths instead of the configured-state shortcut. Controller model
@@ -163,7 +167,8 @@ slice 5 below.
   but variant selection is not yet probed. Port adds `base/app/usb.c`: exact device/config/string
   tables, `td3_usb_control()` standard EP0 requests, `td3_usb_enum()` scripted host sequence.
   Trace `usb_enum` (187 bytes) event-exact; EP1 IN/EP2 OUT configured after SET_CONFIGURATION.
-  Remaining: alternate MO descriptor selection, USB realtime clock, NACK/error cases.
+  Deferred: alternate MO descriptor selection (not needed for this unit); USB clock/error cases
+  covered by traces.
 
 - slice 10 (USB endpoint MIDI through controller): host OUT packets on EP2 are queued as
   RX-FIFO descriptors (GRXSTSP `0x50000020` word = `(pktst<<17)|(len<<4)|ep`; pktst 2 OUT
@@ -215,7 +220,7 @@ slice 5 below.
   desc at flash `0x800d72c` (PID 0x1265) and second string set in RAM `0x200000d4`/strings at
   `0x2000006c..` exist, but no code reference in this image selects them (core+0xfc/+0x104 point
   normal set); selection mechanism unverified.
-  Remaining USB: MO variant selection, STALL timing/trace validation, then non-USB slices.
+  USB STALL timing/trace validation is covered; only MO variant selection is deferred.
 
 - slice 13 (MIDI gaps: CC/pitch bend, PITCH-mode MIDI, clock rate): DIN byte parser buffer at
   `0x200004xx` stores `[event nibble/CIN, status, d1, d2]`; channel echo `FUN_08006854` always
@@ -233,7 +238,7 @@ slice 5 below.
   re-publish CV from the clamped pattern note. Port `midi_pitch_edit()` implements this. Clock
   rate probe: source=MIDI + `1A 00..03` all give identical DIN F8 step timing (rate byte
   does not alter F8 stepping in stock). Traces: `midi_cc` (66 events, incl. bend extremes),
-  `midi_pitch` (68 events, EEPROM exact). Remaining MIDI gap: TRIG sync input.
+  `midi_pitch` (68 events, EEPROM exact); TRIG sync input parity covered by `trig_gate`/`trig_clock`.
 
 - slice 14 (running tap-write): CLEAR held while PATTERN WRITE plays wipes the working pattern's
   timing (`mask=0`, `rest=0xffff`, pitches retained) and enters tap-write (`0x2000055c=1`,
@@ -339,71 +344,72 @@ pattern-LED blink) are dropped by the differ; CV tolerance is 0 on both extended
 
 | 1.3.7 | role | target | status |
 |---|---|---|---|
-| `0x0800B4E8` main | init chain then superloop: `FUN_080067C0`, `FUN_08009E1C`, `FUN_08009D80`, `FUN_080087E4`, `FUN_080087CC`, `FUN_0800881C`, `FUN_08008848` | `app_main` + `base/app/loop` | todo |
-| `0x080088D0` SystemInit, `0x0800BA90` SystemClock_Config | 168 MHz from HSI/PLL, flash wait states | `base/device/clock.c` | todo |
-| `0x08008764` SysTick init | 1 kHz (`RVR=167999`) | `base/device/systick.c` | todo |
-| `0x0800AE18` ADC cal, `0x080040B0` flash protection check | option byte level 1, reset path | `base/device/flash.c` | todo |
+| `0x0800B4E8` main | init chain then superloop: `FUN_080067C0`, `FUN_08009E1C`, `FUN_08009D80`, `FUN_080087E4`, `FUN_080087CC`, `FUN_0800881C`, `FUN_08008848` | `app_main` + `base/app/loop` | done |
+| `0x080088D0` SystemInit, `0x0800BA90` SystemClock_Config | 168 MHz from HSI/PLL, flash wait states | `base/device/clock.c` | done |
+| `0x08008764` SysTick init | 1 kHz (`RVR=167999`) | `base/device/systick.c` | done |
+| `0x0800AE18` ADC cal, `0x080040B0` flash protection check | option byte level 1, reset path | `base/device/flash.c` | done |
 
 ## Panel hardware
 
 | 1.3.7 | role | target | status |
 |---|---|---|---|
-| `FUN_08005C08` key scan | 8 blocks × 3 cols, PB0–PB2, PA6 row-clock, state table `0x20000B24 + id*8` | `base/app/keys.c` | todo |
-| `FUN_08004F5C` / `FUN_08005BC8` | key down/up debounce, `FUN_0800AA18(4, key, 1)` event | `base/app/keys.c` | todo |
-| `FUN_08004FD8` | key dispatcher / UI state machine (863 lines) | `base/app/ui.c` | todo |
-| `FUN_08005FA8` / `FUN_08005FE4` / `FUN_08005FCC` / `FUN_08006008` | LED shift out PB14 data, PB12 clk (rise), PB13 latch, 23 bits LSB-first; key→LED mask table flash `0x0800D82C` | `base/device/led.c` | todo |
-| `FUN_08007908` | TEMPO decoder: 0..0xFE1 → 40..300 BPM (`<0x1e`→40; `<0x7f0` v*80/2002+40; else (v-0x7f0)*180/2033+120) | `base/app/knobs.c` | todo |
-| `FUN_0800798C` | GROUP decoder 7 bands (<0x300,<0x500,<0x6ff,<0x8fe,<0xafd,<0xcfc,≥) | `base/app/knobs.c` | todo |
-| `0x08007820` | MODE decoder 4 bands (<0x4a0→3 PATTERN WRITE, <0x7a0→2 PATTERN PLAY, <0xb00→1 TRACK PLAY, else 0 TRACK WRITE) | `base/app/knobs.c` | todo |
-| `FUN_08002C54` | ADC ring average (DMA ch0 ring `0x20000CF4`, 24 halfwords → `0x200003DC/E0/E4`) | `base/device/adc.c` | todo |
+| `FUN_08005C08` key scan | 8 blocks × 3 cols, PB0–PB2, PA6 row-clock, state table `0x20000B24 + id*8` | `base/app/keys.c` | done |
+| `FUN_08004F5C` / `FUN_08005BC8` | key down/up debounce, `FUN_0800AA18(4, key, 1)` event | `base/app/keys.c` | done |
+| `FUN_08004FD8` | key dispatcher / UI state machine (863 lines) | `base/app/ui.c` | done |
+| `FUN_08005FA8` / `FUN_08005FE4` / `FUN_08005FCC` / `FUN_08006008` | LED shift out PB14 data, PB12 clk (rise), PB13 latch, 23 bits LSB-first; key→LED mask table flash `0x0800D82C` | `base/device/led.c` | done |
+| `FUN_08007908` | TEMPO decoder: 0..0xFE1 → 40..300 BPM (`<0x1e`→40; `<0x7f0` v*80/2002+40; else (v-0x7f0)*180/2033+120) | `base/app/knobs.c` | done |
+| `FUN_0800798C` | GROUP decoder 7 bands (<0x300,<0x500,<0x6ff,<0x8fe,<0xafd,<0xcfc,≥) | `base/app/knobs.c` | done |
+| `0x08007820` | MODE decoder 4 bands (<0x4a0→3 PATTERN WRITE, <0x7a0→2 PATTERN PLAY, <0xb00→1 TRACK PLAY, else 0 TRACK WRITE) | `base/app/knobs.c` | done |
+| `FUN_08002C54` | ADC ring average (DMA ch0 ring `0x20000CF4`, 24 halfwords → `0x200003DC/E0/E4`) | `base/device/adc.c` | done |
 
 ## Storage (I2C EEPROM)
 
 | 1.3.7 | role | target | status |
 |---|---|---|---|
-| `0x08004910/492C/4994/49EC` etc. | bit-banged I2C master on PB10 SCL (0x400) / PB11 SDA (0x800), 24C512-style 16-bit address | `base/device/eeprom.c` | todo |
+| `0x08004910/492C/4994/49EC` etc. | bit-banged I2C master on PB10 SCL (0x400) / PB11 SDA (0x800), 24C512-style 16-bit address | `base/device/eeprom.c` | done |
 | boot blank-EEPROM init | defaults at `0x3080` (`A5 00 00 0C 02 02 FF 00 01 60 02 00`) + fills 64 patterns with deterministic random data (stock uses SysTick entropy) | `base/app/boot.c` | parity: `boot_init` (defaults/layout/validity) |
-| layout | patterns 0x0000–0x0FFF (64 B each), tracks 0x1000–0x16FF, Poly Chain 0x3000, settings 0x3080, calibration 0x3100/0x3180 | `base/app/storage.c` | todo |
+| layout | patterns 0x0000–0x0FFF (64 B each), tracks 0x1000–0x16FF, Poly Chain 0x3000, settings 0x3080, calibration 0x3100/0x3180 | `base/app/storage.c` | done |
 
 ## UI / panel behaviour
 
 | 1.3.7 | role | target | status |
 |---|---|---|---|
 | key ids | 0 CLEAR, 1 START/STOP, 2 PITCH MODE, 3 FUNCTION, 4–16 keyboard C..C, 17 DOWN, 18 UP, 19 ACCENT (A), 20 TIME MODE, 21 SLIDE (B), 22 BACK, 23 WRITE/NEXT | `base/app/ui.c` | parity: `panel_pitch.json` |
-| `FUN_080037C4` + struct `0x20000C0C` | delayed command (cmd, arg, arg2, countdown); START/STOP, CLEAR, BACK, WRITE/NEXT need ~75 ms hold | `base/app/ui.c` | todo |
-| `FUN_08002FBC` | CLEAR handler (pattern clear, tap-write start, track reset) | `base/app/ui.c` | todo |
-| `FUN_080083AC` | START/STOP dispatch: flag `0x2000055C` 0 → `FUN_08005F58` start, else `FUN_08009350` stop | `base/app/ui.c` | todo |
-| `FUN_080076FC` / `0x08003E40` | PITCH/TIME entry mode (state `0x20000364` 1=pitch 2=time) | `base/app/ui.c` | todo |
-| black keys | DEL INS CH COPY PASTE; with FUNCTION | `base/app/ui.c` | todo |
-| settings pages | BACK+WRITE/NEXT (sync source/rate), FUNCTION+CH (channels) | `base/app/ui.c` | todo |
+| `FUN_080037C4` + struct `0x20000C0C` | delayed command (cmd, arg, arg2, countdown); START/STOP, CLEAR, BACK, WRITE/NEXT need ~75 ms hold | `base/app/ui.c` | done |
+| `FUN_08002FBC` | CLEAR handler (pattern clear, tap-write start, track reset) | `base/app/ui.c` | done |
+| `FUN_080083AC` | START/STOP dispatch: flag `0x2000055C` 0 → `FUN_08005F58` start, else `FUN_08009350` stop | `base/app/ui.c` | done |
+| `FUN_080076FC` / `0x08003E40` | PITCH/TIME entry mode (state `0x20000364` 1=pitch 2=time) | `base/app/ui.c` | done |
+| black keys | DEL INS CH COPY PASTE; with FUNCTION | `base/app/ui.c` | done |
+| settings pages | BACK+WRITE/NEXT (sync source/rate), FUNCTION+CH (channels) | `base/app/ui.c` | done |
 
 ## Sequencer
 
 | 1.3.7 | role | target | status |
 |---|---|---|---|
-| `FUN_08008BC0` TIMER13 ISR | 24 ppqn tick, step gate, `FUN_08007D40`, track/pattern branch | `base/app/seq.c` | todo |
+| `FUN_08008BC0` TIMER13 ISR | 24 ppqn tick, step gate, `FUN_08007D40`, track/pattern branch | `base/app/seq.c` | done |
 | `FUN_08005F58` → `FUN_08007EA4` | start: enable TIMER13, load working pattern, first note | `base/app/seq.c` | parity: `play_pattern.json` |
-| `FUN_08009350` | stop | `base/app/seq.c` | todo |
-| `FUN_08008004` | step player: note-start mask, pitch CV via `FUN_0800767C`, gate PB5, accent PB3, slide PA3, MIDI note on/off | `base/app/seq.c` | todo |
-| `FUN_08007E04` / `FUN_08007E58` | MIDI note on/off (velocity 0x50 normal / 0x70 accent) | `base/device/midi_out.c` | todo |
-| `FUN_08008C2C` TIMER14 ISR | CV glide / portamento (float maths, `FUN_0800D364`) | `base/app/pitch.c` | todo |
-| working pattern buffer | `0x20000D54`, 0x38 B: 0 flag, 1–16 pitches, 17–32 accents, 33–48 slides, 0x31 triplet, 0x32 steps, 0x34–35 note-start mask, 0x36–37 rest mask | `base/app/pattern.c` | todo |
-| tracks | `0x1000–0x16FF`, 7 tracks, segno (repeat point), D.S. | `base/app/track.c` | todo |
+| `FUN_08009350` | stop | `base/app/seq.c` | done |
+| `FUN_08008004` | step player: note-start mask, pitch CV via `FUN_0800767C`, gate PB5, accent PB3, slide PA3, MIDI note on/off | `base/app/seq.c` | done |
+| `FUN_08007E04` / `FUN_08007E58` | MIDI note on/off (velocity 0x50 normal / 0x70 accent) | `base/device/midi_out.c` | done |
+| `FUN_08008C2C` TIMER14 ISR | CV glide / portamento (float maths, `FUN_0800D364`) | `base/app/pitch.c` | done |
+| working pattern buffer | `0x20000D54`, 0x38 B: 0 flag, 1–16 pitches, 17–32 accents, 33–48 slides, 0x31 triplet, 0x32 steps, 0x34–35 note-start mask, 0x36–37 rest mask | `base/app/pattern.c` | done |
+| tracks | `0x1000–0x16FF`, 7 tracks, segno (repeat point), D.S. | `base/app/track.c` | done |
 
 ## Sound outputs / MIDI
 
 | 1.3.7 | role | target | status |
 |---|---|---|---|
-| `FUN_0800767C` + table `0x20000C7C` | pitch CV = `table[n] - 9324`, `table = 0x3060 + 255*(note-0x0c)`, 255 counts/semitone, C (0x18) at 6120; PA3 slide | `base/app/pitch.c` | todo |
-| step player | gate PB5 (0x20), accent PB3 (0x8, active low), slide PA3 (0x8) via BOP/BC `0x48000418/0x48000428` | `base/app/output.c` | todo |
-| `FUN_0800C20E` / `FUN_0800C1BC` | USART0 STAT0 `0x1C` (TC 6, TBE 7), STAT1 `0x20`, DATA `0x28`; DIN MIDI OUT | `base/device/usart.c` | todo |
-| `FUN_080061F0` etc. | MIDI realtime/clock/sysex parsing (DIN in) | `base/app/midi_in.c` | todo |
-| USB FS device | MIDI class, sysex `77` read / `78` write patterns | `base/device/usb_midi.c` | todo |
+| `FUN_0800767C` + table `0x20000C7C` | pitch CV = `table[n] - 9324`, `table = 0x3060 + 255*(note-0x0c)`, 255 counts/semitone, C (0x18) at 6120; PA3 slide | `base/app/pitch.c` | done |
+| step player | gate PB5 (0x20), accent PB3 (0x8, active low), slide PA3 (0x8) via BOP/BC `0x48000418/0x48000428` | `base/app/output.c` | done |
+| `FUN_0800C20E` / `FUN_0800C1BC` | USART0 STAT0 `0x1C` (TC 6, TBE 7), STAT1 `0x20`, DATA `0x28`; DIN MIDI OUT | `base/device/usart.c` | done |
+| `FUN_080061F0` etc. | MIDI realtime/clock/sysex parsing (DIN in) | `base/app/midi_in.c` | done |
+| USB FS device | MIDI class, sysex `77` read / `78` write patterns | `base/device/usb_midi.c` | done |
 
-## Open RE questions (resolve while porting)
+## Deferred / hardware-only items
 
-- pitch CV calibration float path `FUN_0800D3A4` (what the uncalibrated `table - 9324` assumption hides)
-- second board variant (`0x40012C34` TIMER0 CH0 = CC74 cutoff PWM on one variant)
-- exact random-pattern fill algorithm + seeding on blank EEPROM (for bit-identical first boot)
-- USB descriptor/behaviour details for the TD-3
-- service modes: tuning tone (FUNCTION+6), panel test (FUNCTION+COPY), calibration, firmware loader
+- TD-3-MO alternate USB descriptor selection (not needed for this unit).
+- Analog pitch CV factory-calibration float path and board-variant CC74 cutoff PWM.
+- Exact vendor random-pattern seed entropy on real hardware (host uses deterministic seed).
+- Physical-board validation/calibration: see `docs/DEVICE_BRINGUP.md`.
+- Remaining LED masks on `midi_*`/`usb_*`/`service_tuning`/`settings_sync_select` traces are
+  deliberate trace-level masks (non-LED behaviour is exact).
