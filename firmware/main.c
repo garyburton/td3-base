@@ -41,6 +41,7 @@ void td3_firmware_main(void)
         td3_gd32_ee_write(NULL, TD3_SETTINGS_ADDR, def, TD3_SETTINGS_BYTES);
     }
     td3_gd32_adc_init(g_adc_ring);
+    td3_gd32_time_init();
 
     for (;;) {
         td3_gd32_scan_keys(&g_td3);
@@ -49,6 +50,9 @@ void td3_firmware_main(void)
         td3_set_adc(&g_td3, 0, adc[0]);
         td3_set_adc(&g_td3, 1, adc[1]);
         td3_set_adc(&g_td3, 2, adc[2]);
-        td3_run_cycles(&g_td3, 84000u);
+        while (!td3_gd32_tick_pending()) {
+            td3_gd32_scan_keys(&g_td3);
+        }
+        td3_run_cycles(&g_td3, (uint64_t)TD3_CPU_HZ / 1000u); /* 1 ms of core time */
     }
 }

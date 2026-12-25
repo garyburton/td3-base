@@ -18,5 +18,7 @@ void td3_gd32_ee_write(void *ctx, uint32_t addr, const uint8_t *src, uint32_t le
 void td3_gd32_scan_keys(td3_t *t);
 void td3_gd32_adc_init(uint16_t *ring);
 void td3_gd32_adc_read(const uint16_t *ring, uint16_t out[3]);
+void td3_gd32_time_init(void);
+int  td3_gd32_tick_pending(void);
 
 #endif

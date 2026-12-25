@@ -175,3 +175,19 @@ void td3_gd32_adc_read(const uint16_t *ring, uint16_t out[3])
         out[ch] = (uint16_t)(sum / 8u);
     }
 }
+
+
+/* ---- SysTick 1 ms time base (168 MHz core clock) ---- */
+#define SYSTICK_CSR (*(volatile uint32_t *)0xE000E010u)
+#define SYSTICK_RVR (*(volatile uint32_t *)0xE000E014u)
+#define SYSTICK_CVR (*(volatile uint32_t *)0xE000E018u)
+void td3_gd32_time_init(void)
+{
+    SYSTICK_CVR = 0;
+    SYSTICK_RVR = 167999u;       /* 1 ms at 168 MHz */
+    SYSTICK_CSR = 5u;            /* ENABLE | CLKSOURCE */
+}
+int td3_gd32_tick_pending(void)
+{
+    return (int)((SYSTICK_CSR & 0x10000u) != 0u); /* read clears COUNTFLAG */
+}
