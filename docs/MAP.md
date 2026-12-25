@@ -1,0 +1,77 @@
+# td3-base — map from firmware 1.3.7 to the clean-room port
+
+Every item gets a base module + function name and a parity scenario before it is considered done.
+Addresses are from the official 1.3.7 application image at `0x08002800` (see `td3-re/ghidra_out/`).
+
+## Boot / clock / core
+
+| 1.3.7 | role | target | status |
+|---|---|---|---|
+| `0x0800B4E8` main | init chain then superloop: `FUN_080067C0`, `FUN_08009E1C`, `FUN_08009D80`, `FUN_080087E4`, `FUN_080087CC`, `FUN_0800881C`, `FUN_08008848` | `app_main` + `base/app/loop` | todo |
+| `0x080088D0` SystemInit, `0x0800BA90` SystemClock_Config | 168 MHz from HSI/PLL, flash wait states | `base/device/clock.c` | todo |
+| `0x08008764` SysTick init | 1 kHz (`RVR=167999`) | `base/device/systick.c` | todo |
+| `0x0800AE18` ADC cal, `0x080040B0` flash protection check | option byte level 1, reset path | `base/device/flash.c` | todo |
+
+## Panel hardware
+
+| 1.3.7 | role | target | status |
+|---|---|---|---|
+| `FUN_08005C08` key scan | 8 blocks × 3 cols, PB0–PB2, PA6 row-clock, state table `0x20000B24 + id*8` | `base/app/keys.c` | todo |
+| `FUN_08004F5C` / `FUN_08005BC8` | key down/up debounce, `FUN_0800AA18(4, key, 1)` event | `base/app/keys.c` | todo |
+| `FUN_08004FD8` | key dispatcher / UI state machine (863 lines) | `base/app/ui.c` | todo |
+| `FUN_08005FA8` / `FUN_08005FE4` / `FUN_08005FCC` / `FUN_08006008` | LED shift out PB14 data, PB12 clk (rise), PB13 latch, 23 bits LSB-first; key→LED mask table flash `0x0800D82C` | `base/device/led.c` | todo |
+| `FUN_08007908` | TEMPO decoder: 0..0xFE1 → 40..300 BPM (`<0x1e`→40; `<0x7f0` v*80/2002+40; else (v-0x7f0)*180/2033+120) | `base/app/knobs.c` | todo |
+| `FUN_0800798C` | GROUP decoder 7 bands (<0x300,<0x500,<0x6ff,<0x8fe,<0xafd,<0xcfc,≥) | `base/app/knobs.c` | todo |
+| `0x08007820` | MODE decoder 4 bands (<0x4a0→3 PATTERN WRITE, <0x7a0→2 PATTERN PLAY, <0xb00→1 TRACK PLAY, else 0 TRACK WRITE) | `base/app/knobs.c` | todo |
+| `FUN_08002C54` | ADC ring average (DMA ch0 ring `0x20000CF4`, 24 halfwords → `0x200003DC/E0/E4`) | `base/device/adc.c` | todo |
+
+## Storage (I2C EEPROM)
+
+| 1.3.7 | role | target | status |
+|---|---|---|---|
+| `0x08004910/492C/4994/49EC` etc. | bit-banged I2C master on PB10 SCL (0x400) / PB11 SDA (0x800), 24C512-style 16-bit address | `base/device/eeprom.c` | todo |
+| boot blank-EEPROM init | defaults at `0x3080` (`A5 00 00 0C 02 02 FF 00 01 60 02 00`) + fills 64 patterns with random data | `base/app/storage.c` | parity: `boot_eeprom.bin` |
+| layout | patterns 0x0000–0x0FFF (64 B each), tracks 0x1000–0x16FF, Poly Chain 0x3000, settings 0x3080, calibration 0x3100/0x3180 | `base/app/storage.c` | todo |
+
+## UI / panel behaviour
+
+| 1.3.7 | role | target | status |
+|---|---|---|---|
+| key ids | 0 CLEAR, 1 START/STOP, 2 PITCH MODE, 3 FUNCTION, 4–16 keyboard C..C, 17 DOWN, 18 UP, 19 ACCENT (A), 20 TIME MODE, 21 SLIDE (B), 22 BACK, 23 WRITE/NEXT | `base/app/ui.c` | parity: `panel_pitch.json` |
+| `FUN_080037C4` + struct `0x20000C0C` | delayed command (cmd, arg, arg2, countdown); START/STOP, CLEAR, BACK, WRITE/NEXT need ~75 ms hold | `base/app/ui.c` | todo |
+| `FUN_08002FBC` | CLEAR handler (pattern clear, tap-write start, track reset) | `base/app/ui.c` | todo |
+| `FUN_080083AC` | START/STOP dispatch: flag `0x2000055C` 0 → `FUN_08005F58` start, else `FUN_08009350` stop | `base/app/ui.c` | todo |
+| `FUN_080076FC` / `0x08003E40` | PITCH/TIME entry mode (state `0x20000364` 1=pitch 2=time) | `base/app/ui.c` | todo |
+| black keys | DEL INS CH COPY PASTE; with FUNCTION | `base/app/ui.c` | todo |
+| settings pages | BACK+WRITE/NEXT (sync source/rate), FUNCTION+CH (channels) | `base/app/ui.c` | todo |
+
+## Sequencer
+
+| 1.3.7 | role | target | status |
+|---|---|---|---|
+| `FUN_08008BC0` TIMER13 ISR | 24 ppqn tick, step gate, `FUN_08007D40`, track/pattern branch | `base/app/seq.c` | todo |
+| `FUN_08005F58` → `FUN_08007EA4` | start: enable TIMER13, load working pattern, first note | `base/app/seq.c` | parity: `play_pattern.json` |
+| `FUN_08009350` | stop | `base/app/seq.c` | todo |
+| `FUN_08008004` | step player: note-start mask, pitch CV via `FUN_0800767C`, gate PB5, accent PB3, slide PA3, MIDI note on/off | `base/app/seq.c` | todo |
+| `FUN_08007E04` / `FUN_08007E58` | MIDI note on/off (velocity 0x50 normal / 0x70 accent) | `base/device/midi_out.c` | todo |
+| `FUN_08008C2C` TIMER14 ISR | CV glide / portamento (float maths, `FUN_0800D364`) | `base/app/pitch.c` | todo |
+| working pattern buffer | `0x20000D54`, 0x38 B: 0 flag, 1–16 pitches, 17–32 accents, 33–48 slides, 0x31 triplet, 0x32 steps, 0x34–35 note-start mask, 0x36–37 rest mask | `base/app/pattern.c` | todo |
+| tracks | `0x1000–0x16FF`, 7 tracks, segno (repeat point), D.S. | `base/app/track.c` | todo |
+
+## Sound outputs / MIDI
+
+| 1.3.7 | role | target | status |
+|---|---|---|---|
+| `FUN_0800767C` + table `0x20000C7C` | pitch CV = `table[n] - 9324`, `table = 0x3060 + 255*(note-0x0c)`, 255 counts/semitone, C (0x18) at 6120; PA3 slide | `base/app/pitch.c` | todo |
+| step player | gate PB5 (0x20), accent PB3 (0x8, active low), slide PA3 (0x8) via BOP/BC `0x48000418/0x48000428` | `base/app/output.c` | todo |
+| `FUN_0800C20E` / `FUN_0800C1BC` | USART0 STAT0 `0x1C` (TC 6, TBE 7), STAT1 `0x20`, DATA `0x28`; DIN MIDI OUT | `base/device/usart.c` | todo |
+| `FUN_080061F0` etc. | MIDI realtime/clock/sysex parsing (DIN in) | `base/app/midi_in.c` | todo |
+| USB FS device | MIDI class, sysex `77` read / `78` write patterns | `base/device/usb_midi.c` | todo |
+
+## Open RE questions (resolve while porting)
+
+- pitch CV calibration float path `FUN_0800D3A4` (what the uncalibrated `table - 9324` assumption hides)
+- second board variant (`0x40012C34` TIMER0 CH0 = CC74 cutoff PWM on one variant)
+- exact random-pattern fill algorithm + seeding on blank EEPROM (for bit-identical first boot)
+- USB descriptor/behaviour details for the TD-3
+- service modes: tuning tone (FUNCTION+6), panel test (FUNCTION+COPY), calibration, firmware loader

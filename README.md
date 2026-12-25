@@ -1,0 +1,50 @@
+# td3-base
+
+Clean-room C implementation of the **Behringer TD-3** firmware (reverse-engineered from the
+official 1.3.7 image) with **1:1 functional parity**, intended as the TD-3 equivalent of
+`fm1-base`: a reusable base layer that custom firmwares build on (as a git submodule) and that
+also compiles for the browser (WASM + AudioWorklet), like the fm1 web emulator.
+
+Status: **phase 0** — specification + parity oracle in place (this repo currently holds the
+reverse-engineering map and the golden traces recorded from the stock 1.3.7 firmware running on
+the Unicorn board model). Porting starts with the panel hardware slice.
+
+## Layout (planned, mirroring fm1-base)
+
+```
+base/device/   HAL: clock/RCC, SysTick, timers, GPIO, ADC+DMA, bit-banged I2C EEPROM, USART, USB
+base/app/      key scanner, LED driver, UI state machine, sequencer/pattern/track engine, MIDI
+app/           default app (stock behaviour)
+docs/MAP.md    1.3.7 firmware address -> td3-base module map (the porting checklist)
+traces/        golden traces from stock 1.3.7 (the parity oracle)
+tools/         trace recorder / differ (parity tests)
+```
+
+## Parity workflow
+
+1. Golden traces are recorded from **Behringer's unmodified 1.3.7 image** running on the Unicorn
+   board model (`td3-re/emu/record_golden.mjs`) — see `traces/README.md`.
+2. A scenario script drives the port (native host build or browser WASM build) and emits the same
+   JSON shape (observables only: LED word, pitch CV, gate/accent/slide, MIDI bytes, EEPROM hash).
+3. `tools/trace_diff.mjs expected.json actual.json` reports every mismatch. A slice is done when
+   its scenarios match exactly.
+
+## Hardware summary (from the RE; details in docs/MAP.md)
+
+- GD32F350C8T6, Cortex-M4, 168 MHz, 64 KB flash (app at `0x08002800`), 8 KB SRAM.
+- Panel: 24 keys (8 scan blocks × 3 cols, PB0–PB2 active low, row counter clocked by PA6),
+  23-bit LED word (`0x20000398`) shifted out PB14 data / PB12 clk / PB13 latch,
+  ADC IN0 TEMPO, IN1 TRACK/GROUP, IN2 MODE (continuous scan + DMA ch0 ring).
+- Sound outputs: pitch CV = TIMER1 CH0 (`0x40000034`, 255 counts/semitone, C2 at 6120),
+  gate = PB5, accent = PB3 (active low), slide = PA3.
+- Storage: 64 KB I2C EEPROM bit-banged on PB10/PB11 (64 patterns at 0x0000–0x0FFF, 7 tracks at
+  0x1000–0x16FF, Poly Chain 0x3000, settings 0x3080, calibration 0x3100/0x3180).
+- MIDI: DIN MIDI OUT on USART0 (STAT0 0x1C, DATA 0x28): FA start, F8 clocks 24 ppqn, note on/off
+  velocity 0x50 normal / 0x70 accent. USB MIDI device not modelled yet in the oracle.
+
+## Credits / provenance
+
+Firmware image © Music Tribe / Behringer; this project is an independent interoperability effort
+and is not affiliated with Behringer. Reverse-engineering notes and the Unicorn board model live
+in <https://github.com/garyburton/td3-re>. Unicorn.js is rebuilt with unicorn-engine PRs #2344 and
+#2459. License: MPL-2.0 (see `LICENSE`).

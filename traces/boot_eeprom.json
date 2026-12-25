@@ -1,0 +1,8 @@
+{
+ "format": "td3-base golden trace v1",
+ "scenario": "boot_eeprom",
+ "description": "EEPROM image after stock 1.3.7 boot on blank EEPROM (snapshot point, main loop entry): defaults + 64 random patterns",
+ "size": 65536,
+ "sha256": "a46f3e02d87f48333b7955ea0f666ced51e492b0481bb79e2816801014c9aa9f",
+ "snapshot_pc": "0x80067c0"
+}

@@ -1,0 +1,150 @@
+{
+ "format": "td3-base golden trace v1",
+ "scenario": "panel_pitch",
+ "description": "PATTERN WRITE panel script: PITCH MODE note entry (C,D,E), DOWN/UP octave modifiers, TIME MODE, WRITE/NEXT, ACCENT/UP/DOWN time entry, FUNCTION, ACCENT/SLIDE section",
+ "units_per_ms": 1,
+ "unit_cycles": 84000,
+ "knobs": {
+  "bpm": 101,
+  "group": "0x400",
+  "mode": "0x200"
+ },
+ "steps": [
+  {
+   "step": "settled",
+   "led": "0x4b",
+   "cv": "0x20cf",
+   "gate": 0,
+   "accent": 0,
+   "slide": 0,
+   "eeprom": "a46f3e02d87f48333b7955ea0f666ced51e492b0481bb79e2816801014c9aa9f"
+  },
+  {
+   "step": "pitch_mode",
+   "led": "0x13",
+   "cv": "0x20cf",
+   "gate": 0,
+   "accent": 0,
+   "slide": 0,
+   "eeprom": "a46f3e02d87f48333b7955ea0f666ced51e492b0481bb79e2816801014c9aa9f"
+  },
+  {
+   "step": "note_C",
+   "led": "0x13",
+   "cv": "0x17e8",
+   "gate": 0,
+   "accent": 0,
+   "slide": 0,
+   "eeprom": "a46f3e02d87f48333b7955ea0f666ced51e492b0481bb79e2816801014c9aa9f"
+  },
+  {
+   "step": "note_D",
+   "led": "0x13",
+   "cv": "0x19e6",
+   "gate": 0,
+   "accent": 0,
+   "slide": 0,
+   "eeprom": "a46f3e02d87f48333b7955ea0f666ced51e492b0481bb79e2816801014c9aa9f"
+  },
+  {
+   "step": "note_E",
+   "led": "0x13",
+   "cv": "0x1be4",
+   "gate": 0,
+   "accent": 0,
+   "slide": 0,
+   "eeprom": "a46f3e02d87f48333b7955ea0f666ced51e492b0481bb79e2816801014c9aa9f"
+  },
+  {
+   "step": "up_plus_C",
+   "led": "0x13",
+   "cv": "0x2fd0",
+   "gate": 0,
+   "accent": 0,
+   "slide": 0,
+   "eeprom": "a46f3e02d87f48333b7955ea0f666ced51e492b0481bb79e2816801014c9aa9f"
+  },
+  {
+   "step": "down_plus_C",
+   "led": "0x13",
+   "cv": "0xbf4",
+   "gate": 0,
+   "accent": 0,
+   "slide": 0,
+   "eeprom": "a46f3e02d87f48333b7955ea0f666ced51e492b0481bb79e2816801014c9aa9f"
+  },
+  {
+   "step": "time_mode",
+   "led": "0x83",
+   "cv": "0xbf4",
+   "gate": 0,
+   "accent": 0,
+   "slide": 0,
+   "eeprom": "a46f3e02d87f48333b7955ea0f666ced51e492b0481bb79e2816801014c9aa9f"
+  },
+  {
+   "step": "write_next",
+   "led": "0x83",
+   "cv": "0xbf4",
+   "gate": 0,
+   "accent": 0,
+   "slide": 0,
+   "eeprom": "a46f3e02d87f48333b7955ea0f666ced51e492b0481bb79e2816801014c9aa9f"
+  },
+  {
+   "step": "accent_rest",
+   "led": "0x83",
+   "cv": "0xbf4",
+   "gate": 0,
+   "accent": 0,
+   "slide": 0,
+   "eeprom": "a46f3e02d87f48333b7955ea0f666ced51e492b0481bb79e2816801014c9aa9f"
+  },
+  {
+   "step": "up_tie",
+   "led": "0x83",
+   "cv": "0xbf4",
+   "gate": 0,
+   "accent": 0,
+   "slide": 0,
+   "eeprom": "a46f3e02d87f48333b7955ea0f666ced51e492b0481bb79e2816801014c9aa9f"
+  },
+  {
+   "step": "down_note",
+   "led": "0x83",
+   "cv": "0xbf4",
+   "gate": 0,
+   "accent": 0,
+   "slide": 0,
+   "eeprom": "a46f3e02d87f48333b7955ea0f666ced51e492b0481bb79e2816801014c9aa9f"
+  },
+  {
+   "step": "function",
+   "led": "0x40004b",
+   "cv": "0xbf4",
+   "gate": 0,
+   "accent": 0,
+   "slide": 0,
+   "eeprom": "a46f3e02d87f48333b7955ea0f666ced51e492b0481bb79e2816801014c9aa9f"
+  },
+  {
+   "step": "accent_A",
+   "led": "0x4b",
+   "cv": "0xbf4",
+   "gate": 0,
+   "accent": 0,
+   "slide": 0,
+   "eeprom": "a46f3e02d87f48333b7955ea0f666ced51e492b0481bb79e2816801014c9aa9f"
+  },
+  {
+   "step": "slide_B",
+   "led": "0x2b",
+   "cv": "0xbf4",
+   "gate": 0,
+   "accent": 0,
+   "slide": 0,
+   "eeprom": "a46f3e02d87f48333b7955ea0f666ced51e492b0481bb79e2816801014c9aa9f"
+  }
+ ],
+ "eeprom": "eeprom_panel.bin"
+}
