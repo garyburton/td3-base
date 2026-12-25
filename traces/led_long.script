@@ -1,0 +1,5 @@
+# led_long: longer window to observe slot LED cadence outside playback.
+init 1527 0x400 0x200
+wait 40
+key 6 100 60
+wait 1800

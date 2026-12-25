@@ -1478,6 +1478,7 @@ void td3_set_adc(td3_t *t, uint8_t ch, uint32_t value)
 {
     if (ch >= 3) return;
     t->adc[ch] = value;
+    if (t->service_mode) return; /* service loops read raw ADC; no normal mode/track updates */
     if (ch == 0) {
         t->bpm = td3_decode_bpm(value);
         seq_set_tempo(t);
@@ -2072,8 +2073,8 @@ static void service_panel_tick(td3_t *t)
         uint16_t v = (uint16_t)t->adc[0];
         if (v < 0xfe2u) {
             if (v < 0x1eu) t->service_tempo_low = 1;
-            if (t->service_tempo_high && t->service_tempo_low) trig = 0x0f;
         } else t->service_tempo_high = 1;
+        if (t->service_tempo_high && t->service_tempo_low) trig = 0x0f;
     }
     if (service_adc_changed(t, 1, 0x1e)) {
         uint16_t v = (uint16_t)t->adc[1];
@@ -2297,8 +2298,8 @@ void td3_run_cycles(td3_t *t, uint64_t cycles)
                     publish_led(t);
                 }
                 if (t->led_seed_until && !t->seq.active && t->ui == TD3_UI_NORMAL && t->now >= t->led_seed_until) {
-                    t->led_seed_until = 0;
-                    t->seq.blink_bit = 0;
+                    t->led_seed_until += TD3_LED_BLINK_CYCLES;
+                    t->seq.blink_bit ^= 1;
                     publish_led(t);
                 }
                 key_scan(t);

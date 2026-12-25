@@ -65,7 +65,8 @@ enum { TD3_SECTION_A = 0, TD3_SECTION_B = 1 };
 
 /* Delayed panel commands (START/STOP, CLEAR, BACK, WRITE/NEXT) need ~75 ms hold */
 #define TD3_HOLD_CYCLES ((uint64_t)TD3_CPU_HZ * 75u / 1000u)
-#define TD3_LED_SEED_CYCLES ((uint64_t)TD3_CPU_HZ * 260u / 1000u) /* ~260 ms = 520 units */
+#define TD3_LED_SEED_CYCLES ((uint64_t)TD3_CPU_HZ * 260u / 1000u) /* 520 units to first blink toggle */
+#define TD3_LED_BLINK_CYCLES ((uint64_t)TD3_CPU_HZ * 300u / 1000u) /* 600 units half-period */
 #define TD3_SYNC_FLASH_FIRST_CYCLES ((uint64_t)84000u * 1184u)
 #define TD3_SYNC_FLASH_CYCLES ((uint64_t)84000u * 1016u)
 
