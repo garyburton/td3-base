@@ -28,6 +28,9 @@ pattern's LED) and are masked out by `tools/trace_diff.mjs`; all other bits must
 | `edit_pitch.json` | scripted PATTERN WRITE edit: pitch entry/audition, WRITE/NEXT preview + accent/slide toggles, START save, playback with edited glide; 5770 units |
 | `edit_ops.json` | scripted storage ops: FUNCTION+CPY/PST between slots, section B select, hold-pattern+CLEAR; verifies EEPROM via initial/final hashes (LED events masked) |
 | `tap_write.json` | running PATTERN WRITE tap-write: CLEAR wipes timing + starts metronome, WRITE/NEXT short/long taps set notes, START/STOP saves timing + stops; 143 events, EEPROM byte-exact |
+| `usb_stall.json` | invalid GET_DESCRIPTOR type 4 stalls EP0 both ways; stall latch persists while GET_INTERFACE replies and vendor/SET_DESCRIPTOR are ignored |
+| `usb_stall_in.json` | reserved IN request stalls IN only (1), then class request to interface 2 ORs both stalls (3); endpoint-recipient request ignored |
+| `usb_stall_out.json` | reserved OUT request stalls OUT only (2), then SET_INTERFACE alt1 ORs both (3); class request interface 0 accepted |
 | `track_write.json` | scripted TRACK WRITE: track entry append (WRITE/NEXT), transpose/position, DEL/INS with EEPROM rewrite, playback/stop; 293 events, EEPROM byte-exact |
 | `track_play.json` | scripted TRACK PLAY: 5-entry track chaining (slide/glide, ties, transpositions, track wrap), START/STOP; 642 events, EEPROM byte-exact |
 | `settings_channel.json` | scripted FUNCTION+CH channel pages: out channel 12 -> 15, in channel 17 (omni), EEPROM `0x3081/0x3082`, playback with MIDI OUT on channel 15 and STOP CC123 on channel 1; 51/51 non-LED events exact, EEPROM byte-exact (LED masked) |

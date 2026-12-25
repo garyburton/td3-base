@@ -249,6 +249,17 @@ slice 5 below.
   Note: a long post-wrap auto-store probe can hit a stock/emulator F8 flood; the golden uses the
   clean START/STOP store path and keeps the stop mid clock-interval to avoid a boundary F8.
 
+- slice 15 (EP0 STALL rules): `FUN_0800D174` dispatches on `bm & 0x60`: standard table requests
+  (descriptor type >3 -> both-direction stall via `FUN_0800C68C`; desktop interface recipient 1
+  called into class callback; endpoint/other recipient ignored; SET_INTERFACE alt!=0 stalls
+  both; unhandled standard table entries are NOPs), class requests (only accepted when
+  configured `core+0xd==3` and wIndex low <2; else both-direction stall), reserved type 0x60
+  stalls one direction via `FUN_0800C870(bm & 0x80)` (IN/OUT), and vendor 0x40 is ignored.
+  STALL bits are EP0 CTL bit21 (`0x50000900` IN / `0x50000b00` OUT) and persist across later
+  SETUPs. Port adds `usb_stall` latch bits (1 IN, 2 OUT, 3 both), keeps `usb_stalled`; trace
+  gains `stall` events. Traces: `usb_stall` (both + persistent latch + replies/vendor NOPs),
+  `usb_stall_in` (1 then 3), `usb_stall_out` (2 then 3) — all transitions exact at u20/u40.
+
 Trace method notes: golden traces from a mid-run snapshot carry the stock's tick phases.
 `play_long.phases` / `play_up.phases` supply the port's scan-tick and TIMER14 phase alignment
 (`scan_phase_cycles` is a within-bin hint, calibrated so glide samples match; `timer14_phase_cycles`

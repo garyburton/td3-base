@@ -52,6 +52,7 @@ static void add_ev(int u, int kind, uint32_t val)
 static int g_u;
 static snap_t g_prev;
 static int g_prev_valid;
+static uint8_t g_prev_stall;
 
 static void emit_changes(int u)
 {
@@ -67,6 +68,7 @@ static void emit_changes(int u)
     g_midi_n = 0;
     for (int k = 0; k < g_usb_n; k++) add_ev(u, 6, g_usb[k]);
     g_usb_n = 0;
+    if (g_t.usb_stall != g_prev_stall) { add_ev(u, 7, g_t.usb_stall); g_prev_stall = g_t.usb_stall; }
     g_prev = c;
     g_prev_valid = 1;
 }
@@ -99,7 +101,8 @@ static void emit_events(FILE *o, const ev_t *ev, int n)
         case 3: fprintf(o, "  { \"u\": %d, \"slide\": %u }%s\n", e->u, e->val, tail); break;
         case 4: fprintf(o, "  { \"u\": %d, \"led\": \"0x%x\" }%s\n", e->u, e->val, tail); break;
         case 5: fprintf(o, "  { \"u\": %d, \"midi\": \"%02x\" }%s\n", e->u, e->val & 0xff, tail); break;
-        default: fprintf(o, "  { \"u\": %d, \"usb\": \"%02x\" }%s\n", e->u, e->val & 0xff, tail); break;
+        case 6: fprintf(o, "  { \"u\": %d, \"usb\": \"%02x\" }%s\n", e->u, e->val & 0xff, tail); break;
+        default: fprintf(o, "  { \"u\": %d, \"stall\": %u }%s\n", e->u, e->val & 0xff, tail); break;
         }
     }
     fprintf(o, " ]");
@@ -228,7 +231,7 @@ int main(int argc, char **argv)
 
     snap_t initial = g_cur;
     g_nev = 0; g_u = 0;
-    g_prev = initial; g_prev_valid = 1; g_midi_n = 0;
+    g_prev = initial; g_prev_valid = 1; g_midi_n = 0; g_prev_stall = g_t.usb_stall;
     for (int i = 0; i < n_act; i++) {
         act_t *a = &acts[i];
         if (!strcmp(a->op, "key")) {

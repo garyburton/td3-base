@@ -5,7 +5,7 @@ official 1.3.7 image) with **1:1 functional parity**, intended as the TD-3 equiv
 `fm1-base`: a reusable base layer that custom firmwares build on (as a git submodule) and that
 also compiles for the browser (WASM + AudioWorklet), like the fm1 web emulator.
 
-Status: **slices 1–14 done (host, parity)** — the C port reproduces all golden traces recorded
+Status: **slices 1–15 done (host, parity)** — the C port reproduces all golden traces recorded
 from the stock 1.3.7 firmware via `tools/parity.sh`:
 - `panel_pitch`: knob decoders, key→note mapping, pitch CV formula, PITCH/TIME/FUNCTION modes,
   octave modifiers, section A/B, LED composition (15/15 checkpoints).
@@ -76,10 +76,16 @@ from the stock 1.3.7 firmware via `tools/parity.sh`:
   consuming the stored pitch sequence (held = sustained gate), metronome low/high notes and
   two-subdivision step positioning; START/STOP stores the tapped timing to EEPROM and stops;
   EEPROM byte-exact, 141 events.
+- `usb_stall` / `usb_stall_in` / `usb_stall_out`: invalid EP0 request STALL rules — descriptor
+  type >3 and SET_INTERFACE alt≠0 latch both EP0 stalls; reserved request types stall one
+  direction (IN for bm 0xE0, OUT for bm 0x60); class requests to interface ≥2 or unconfigured
+  stall both; vendor requests and unhandled standard table entries are NOPs; the stall latch
+  persists across subsequent SETUPs. Trace adds `stall` events (1 IN, 2 OUT, 3 both) matching
+  stock transitions exactly (20/40 units).
 
 Next slices: calibration/service modes, boot/EEPROM init slice, LED display refresh/page timing,
 TRIG sync input, TD-3-MO descriptor selection (present in flash/RAM; selection not
-yet found) + invalid-request STALL details, then device HAL (GD32 + web WASM/AudioWorklet).
+yet found), then device HAL (GD32 + web WASM/AudioWorklet).
 
 ## Layout (planned, mirroring fm1-base)
 

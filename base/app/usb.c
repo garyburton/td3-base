@@ -65,16 +65,34 @@ static uint32_t usb_reply(td3_t *t, const uint8_t *p, uint32_t n, uint32_t wlen)
     return n;
 }
 
+static void usb_set_stall(td3_t *t, uint8_t bits)
+{
+    t->usb_stall |= bits;
+    t->usb_stalled = 1;
+}
+
 /* Handle one EP0 setup packet. Returns number of IN data bytes queued. */
 uint32_t td3_usb_control(td3_t *t, const uint8_t setup[8])
 {
     uint8_t bm = setup[0], req = setup[1];
     uint16_t val = (uint16_t)(setup[2] | ((uint16_t)setup[3] << 8));
+    uint16_t idx = (uint16_t)(setup[4] | ((uint16_t)setup[5] << 8));
     uint16_t wlen = (uint16_t)(setup[6] | ((uint16_t)setup[7] << 8));
     uint8_t b;
 
-    if ((bm & 0x60u) != 0u) return 0; /* class/vendor requests not modeled here */
-    t->usb_stalled = 0;
+    /* Stock FUN_0800D174 dispatch by request type (bm bits 6:5). */
+    if ((bm & 0x60u) == 0x20u) {
+        /* Class request: only accepted when configured and wIndex low < 2. */
+        if (t->usb_config && (idx & 0xffu) < 2u) return 0;
+        usb_set_stall(t, 3); /* c68c: both EP0 directions */
+        return 0;
+    }
+    if ((bm & 0x60u) == 0x60u) {
+        /* Reserved type: single-direction stall (c870 with bm & 0x80). */
+        usb_set_stall(t, (bm & 0x80u) ? 1u : 2u);
+        return 0;
+    }
+    if ((bm & 0x60u) == 0x40u) return 0; /* vendor: stock ignores (no stall) */
     switch (req) {
     case 0: /* GET_STATUS */
         {
@@ -88,8 +106,10 @@ uint32_t td3_usb_control(td3_t *t, const uint8_t setup[8])
         if ((bm & 3u) == 1u) { /* interface recipient -> class callback */
             return usb_reply(t, (val >> 8) == 0x21 ? usb_class_21 : usb_class_alt, 58, wlen);
         }
-        if ((bm & 3u) != 0u) { t->usb_stalled = 1; return 0; }
+        if ((bm & 3u) != 0u) return 0; /* endpoint/other recipient: stock ignores */
+        if ((val >> 8) > 3u) { usb_set_stall(t, 3); return 0; } /* FUN_0800C9B8 type > 3 */
         switch (val >> 8) {
+        case 0: /* stock table-1 quirk: descriptor type 0 returns device descriptor */
         case 1:
             return usb_reply(t, usb_dev_desc, sizeof usb_dev_desc, wlen);
         case 2:
@@ -102,8 +122,8 @@ uint32_t td3_usb_control(td3_t *t, const uint8_t setup[8])
             case 3: return usb_reply(t, usb_str3, sizeof usb_str3, wlen);
             default: return 0;
             }
-        default: t->usb_stalled = 1; return 0;
         }
+        return 0;
     case 8: /* GET_CONFIGURATION */
         b = t->usb_config;
         return usb_reply(t, &b, 1, wlen);
@@ -116,11 +136,10 @@ uint32_t td3_usb_control(td3_t *t, const uint8_t setup[8])
         return usb_reply(t, &b, 1, wlen);
     case 11: /* SET_INTERFACE */
         if ((val & 0xffu) == 0u) { t->usb_alt = 0; return 0; }
-        t->usb_stalled = 1;
+        usb_set_stall(t, 3);
         return 0;
     default:
-        t->usb_stalled = 1;
-        return 0;
+        return 0; /* stock table entries for unhandled standard requests are NOPs */
     }
 }
 

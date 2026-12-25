@@ -227,6 +227,7 @@ typedef struct td3 {
     uint8_t usb_config;               /* SET_CONFIGURATION */
     uint8_t usb_alt;                  /* GET/SET_INTERFACE alt setting */
     uint8_t usb_stalled;              /* EP0 STALL response state */
+    uint8_t usb_stall;                /* EP0 STALL latch bits: 1 IN, 2 OUT (0x200000 in DIEPCTL0/DOEPCTL0) */
     uint8_t usb_rx_raw[256];          /* raw MIDI bytes accumulated from USB-MIDI packets */
     uint16_t usb_rx_raw_len;
     uint8_t usb_din_pending[256];     /* raw SysEx owed to DIN OUT after handler delay */

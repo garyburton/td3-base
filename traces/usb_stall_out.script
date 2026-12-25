@@ -1,0 +1,11 @@
+# usb_stall_out: reserved OUT request stalls OUT only (2), then SET_INTERFACE alt1
+# adds the IN stall (3); class request to interface 0 stays accepted.
+init 1527 0x400 0x600
+usbenum
+wait 20
+uctrl 60 01 00 00 00 00 00 00
+wait 20
+uctrl 01 0b 01 00 00 00 00 00
+wait 20
+uctrl a1 01 00 00 00 00 01 00
+wait 20

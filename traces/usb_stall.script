@@ -1,0 +1,13 @@
+# usb_stall: invalid descriptor type stalls EP0 both ways; stall latch persists while
+# valid GET_INTERFACE still replies and vendor/SET_DESCRIPTOR requests are ignored.
+init 1527 0x400 0x600
+usbenum
+wait 20
+uctrl 80 06 00 04 00 00 12 00
+wait 20
+uctrl 81 0a 00 00 00 00 01 00
+wait 20
+uctrl c0 01 00 00 00 00 01 00
+wait 20
+uctrl 00 07 00 01 00 00 00 00
+wait 20
