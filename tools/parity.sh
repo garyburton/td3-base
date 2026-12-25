@@ -14,4 +14,10 @@ for name in play_long play_up; do
     node "$ROOT/tools/trace_diff.mjs" "$ROOT/traces/$name.json" "$ROOT/build/$name.json" || status=1
   fi
 done
+for name in edit_pitch edit_ops; do
+  if [ -f "$ROOT/traces/$name.json" ]; then
+    "$ROOT/build/edit_run" "$ROOT/traces/boot_eeprom.bin" "$ROOT/traces/$name.script" "$ROOT/build/$name.json" "$ROOT/traces/$name.phases"
+    node "$ROOT/tools/trace_diff.mjs" "$ROOT/traces/$name.json" "$ROOT/build/$name.json" || status=1
+  fi
+done
 exit $status

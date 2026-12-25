@@ -1,0 +1,28 @@
+# edit_ops: pattern select, FUNCTION+CPY/PST, section A/B, CLEAR combo with EEPROM writes
+init 1527 0x400 0x200
+# FUNCTION + CPY (G# = key 12) copies current working pattern to clipboard
+down 3
+wait 40
+key 12 60 40
+up 3
+wait 60
+# select pattern slot 1 (D = key 6) -> loads block 33 (paddr 0x840)
+key 6 60 60
+# FUNCTION + PST (A# = key 14) pastes clipboard into slot 1 and writes EEPROM
+down 3
+wait 40
+key 14 60 40
+up 3
+wait 60
+# section B (SLIDE key 21), then select slot 1 section B -> block 41 (paddr 0xa40)
+key 21 60 60
+key 6 60 60
+# hold slot 1 key + CLEAR: select section B slot 1, clear buffer, write EEPROM 0xa40
+down 6
+wait 40
+key 0 250 60
+up 6
+wait 60
+# back to section A, slot 0
+key 19 60 60
+key 4 60 60

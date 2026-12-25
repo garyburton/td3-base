@@ -53,7 +53,7 @@ function walk(x, y, path, key) {
 
 /* ---- event traces: compare event streams with timestamp tolerances ---- */
 
-const isEventTrace = Array.isArray(a.press_events) || Array.isArray(a.run_events);
+const isEventTrace = Array.isArray(a.press_events) || Array.isArray(a.run_events) || Array.isArray(a.events);
 const timeTol = a.time_tolerance != null ? Number(a.time_tolerance) : 0;
 const ledTol = a.led_time_tolerance != null ? Number(a.led_time_tolerance) : timeTol;
 const cvTol = a.cv_value_tolerance != null ? Number(a.cv_value_tolerance) : 0;
@@ -108,7 +108,7 @@ function cmpEventStream(name, exp, act) {
 }
 
 if (isEventTrace) {
-  const skip = new Set(['press_events', 'run_events']);
+  const skip = new Set(['press_events', 'run_events', 'events']);
   for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
     if (skip.has(k)) continue;
     if (!(k in b)) { diffs.push(`$.${k}: missing in actual`); continue; }
@@ -116,6 +116,7 @@ if (isEventTrace) {
   }
   // Compare one merged timeline: run_events coordinates are shifted by press_units.
   const merge = (t) => {
+    if (Array.isArray(t.events)) return t.events.map((e) => ({ ...e })).sort((x, y) => (x.u || 0) - (y.u || 0));
     const pu = Number(t.press_units != null ? t.press_units : 250);
     const press = (t.press_events || []).map((e) => ({ ...e }));
     const run = (t.run_events || []).map((e) => ({ ...e, u: Number(e.u) + pu }));

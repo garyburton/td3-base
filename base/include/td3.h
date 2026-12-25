@@ -113,7 +113,7 @@ typedef struct {
 
 typedef struct td3 {
     td3_io_t io;
-    const uint8_t *eeprom;
+    uint8_t *eeprom;        /* stock EEPROM image (flat; pattern blocks at block*0x40); saves write here */
     size_t eeprom_len;
 
     uint32_t adc[3];        /* raw ADC averages: 0 TEMPO, 1 GROUP, 2 MODE */
@@ -135,6 +135,13 @@ typedef struct td3 {
     uint8_t key_fired[TD3_KEY_COUNT];
     uint8_t key_state[TD3_KEY_COUNT]; /* 0 idle, 2 pressed, 4 held/consumed */
     uint8_t key_cd[TD3_KEY_COUNT];    /* delayed command countdown */
+    uint8_t pattern_slot;             /* 0..7 white-key pattern selector (0x20000474 slot) */
+    uint8_t pattern_dirty;            /* 0x20000408: working pattern modified / needs save */
+    uint8_t clipboard_valid;          /* 0x20000414 */
+    uint8_t edit_armed;               /* 0x2000037c: WRITE/NEXT+ACCENT/SLIDE arm flag */
+    uint8_t edit_insert;              /* 0x2000036c: 0 = first pitch entry overwrites, 1 = insert/shift */
+    uint8_t audition_key;             /* pitch-mode note key being auditioned (0xff none) */
+    uint8_t clipboard[TD3_PATTERN_BYTES]; /* 0x20000ec2 pattern copy buffer */
 
     td3_seq_t seq;
 
@@ -153,7 +160,7 @@ int      td3_key_to_semitone(uint8_t key_id); /* 4..16 -> 0..12, else -1 */
 uint16_t td3_note_to_cv(int note);
 
 /* td3.c */
-void td3_init(td3_t *t, const td3_io_t *io, const uint8_t *eeprom, size_t eeprom_len);
+void td3_init(td3_t *t, const td3_io_t *io, uint8_t *eeprom, size_t eeprom_len);
 void td3_set_adc(td3_t *t, uint8_t ch, uint32_t value);
 void td3_key_raw(td3_t *t, uint8_t id, uint8_t down); /* debounced matrix event */
 void td3_run_cycles(td3_t *t, uint64_t cycles);

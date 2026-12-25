@@ -44,18 +44,33 @@ static void publish_cv(td3_t *t, uint16_t cv)
     if (t->io.cv) t->io.cv(t->io.ctx, cv);
 }
 
+static uint32_t pattern_slot_led(uint8_t slot);
+
 static void publish_led(td3_t *t)
 {
     uint32_t w = TD3_LED_POWER0 | TD3_LED_POWER1;
-    if (t->ui == TD3_UI_PITCH) {
-        w |= TD3_LED_PITCH;
-    } else if (t->ui == TD3_UI_TIME) {
-        w |= TD3_LED_TIME;
+    if (t->ui == TD3_UI_PITCH || t->ui == TD3_UI_TIME) {
+        w |= (t->ui == TD3_UI_PITCH) ? TD3_LED_PITCH : TD3_LED_TIME;
+        /* Held keyboard keys light their note LEDs (keys 4,6,8,10,12,14,16) */
+        static const uint32_t kl[7] = {
+            0x400000u, 0x100000u, 0x40000u, 0x10000u, 0x4000u, 0x1000u, 0x400u
+        };
+        for (unsigned i = 0; i < 7; i++) {
+            if (t->key_down[4 + 2 * i]) w |= kl[i];
+        }
+    } else if (t->key_down[TD3_KEY_FUNCTION]) {
+        /* FUNCTION page: all mode/section indicators lit (stock LED word 0x1db) plus
+         * the selected pattern's flashing key LED */
+        w = TD3_LED_POWER0 | TD3_LED_POWER1 | TD3_LED_NORMAL | TD3_LED_PITCH |
+            TD3_LED_ACCENT | TD3_LED_TIME | 0x100u;
+        if ((t->mode == TD3_MODE_PATTERN_WRITE || t->mode == TD3_MODE_PATTERN_PLAY) &&
+            t->seq.blink_bit)
+            w |= pattern_slot_led(t->pattern_slot);
     } else {
         w |= TD3_LED_NORMAL;
         w |= (t->section == TD3_SECTION_A) ? TD3_LED_ACCENT : TD3_LED_SLIDE;
         if (t->mode == TD3_MODE_PATTERN_WRITE || t->mode == TD3_MODE_PATTERN_PLAY) {
-            if (t->seq.blink_bit) w |= TD3_LED_PATTERN1; /* flashes with the beat */
+            if (t->seq.blink_bit) w |= pattern_slot_led(t->pattern_slot); /* flashes with the beat */
             if (t->seq.active) w |= TD3_LED_START;
         }
     }
@@ -132,14 +147,72 @@ static uint16_t group_pattern_block(uint32_t adc)
     return 0;
 }
 
+/* White-key pattern selector: key id -> slot (C=0, D=1, E=2, F=3, G=4, A=5, B=6, C'=7) */
+static uint8_t key_to_slot(uint8_t id)
+{
+    switch (id) {
+    case 4: return 0;
+    case 6: return 1;
+    case 8: return 2;
+    case 9: return 3;
+    case 11: return 4;
+    case 13: return 5;
+    case 15: return 6;
+    case 16: return 7;
+    default: return 0xff;
+    }
+}
+
+/* LED bit of the selected pattern's white key (flashes with the beat) */
+static uint32_t pattern_slot_led(uint8_t slot)
+{
+    static const uint32_t m[8] = {
+        0x400000u, 0x100000u, 0x40000u, 0x20000u, 0x8000u, 0x2000u, 0x800u, 0x400u
+    };
+    return m[slot & 7u];
+}
+
+/* EEPROM pattern block: group bank + section B (+8) + slot 0..7 */
+static uint32_t pattern_block(const td3_t *t)
+{
+    return (uint32_t)group_pattern_block(t->adc[1]) +
+           (t->section == TD3_SECTION_B ? 8u : 0u) + (uint32_t)(t->pattern_slot & 7u);
+}
+
 static void load_pattern(td3_t *t)
 {
     memset(t->pat, 0, sizeof t->pat);
-    uint32_t off = (uint32_t)group_pattern_block(t->adc[1]) * 0x40u;
+    uint32_t off = pattern_block(t) * 0x40u;
     if (t->eeprom && t->eeprom_len >= off + TD3_PATTERN_BYTES)
         memcpy(t->pat, t->eeprom + off, TD3_PATTERN_BYTES);
-    if ((t->pat[0x32] & 0x3f) == 0) t->pat[0x32] = 0x10;
-    if ((t->pat[0x34] | t->pat[0x35]) == 0) { t->pat[0x34] = 0xff; t->pat[0x35] = 0xff; }
+}
+
+/* FUN_08003a84 / FUN_08006f60: write the 56-byte working pattern at the current block */
+static void save_pattern(td3_t *t)
+{
+    uint32_t off = pattern_block(t) * 0x40u;
+    if (t->eeprom && t->eeprom_len >= off + TD3_PATTERN_BYTES)
+        memcpy(t->eeprom + off, t->pat, TD3_PATTERN_BYTES);
+    t->pattern_dirty = 0;
+}
+
+/* FUN_08002fbc clear buffer: flag=1, pitches all 0x18, steps 16, rest 0xffff, mask 0 */
+static void clear_pattern_buffer(td3_t *t)
+{
+    memset(t->pat, 0, sizeof t->pat);
+    t->pat[0] = 1;
+    memset(t->pat + 1, 0x18, 16);
+    t->pat[0x32] = 0x10;
+    t->pat[0x36] = 0xff;
+    t->pat[0x37] = 0xff;
+    t->pattern_dirty = 0;
+}
+
+static void select_pattern(td3_t *t, uint8_t slot)
+{
+    t->pattern_slot = (uint8_t)(slot & 7u);
+    load_pattern(t);
+    publish_led(t);
 }
 
 /* ------------------------------------------------------------ sequencer core */
@@ -330,13 +403,12 @@ static void seq_start(td3_t *t)
     midi_send(t, 0xfa);
     midi_send(t, 0xf8);
 
-    /* play the first note directly (start routine 0x08007ea4) */
-    int first = (int)(t->pat[1] & 0x7f);
-    if ((t->pat[1] & 0x7f) == 1) {
+    /* play the first note directly (start routine 0x08007ea4); rest/tie at step 0 -> silent */
+    if (pattern_step_kind(t, 0) != 2) {
         t->seq.step = 0;
         t->seq.note_idx = 0;
     } else {
-        int pitch = first + (int)t->seq.transpose;
+        int pitch = (int)(t->pat[1] & 0x7f) + (int)t->seq.transpose;
         cv_set_note(t, pitch);              /* uses slide_state from before this note */
         uint8_t acc = t->pat[0x11] != 0;
         t->accent = acc ? 1 : 0;
@@ -378,7 +450,7 @@ static void seq_stop(td3_t *t)
 
 /* --------------------------------------------------------------- lifecycle */
 
-void td3_init(td3_t *t, const td3_io_t *io, const uint8_t *eeprom, size_t eeprom_len)
+void td3_init(td3_t *t, const td3_io_t *io, uint8_t *eeprom, size_t eeprom_len)
 {
     memset(t, 0, sizeof *t);
     if (io) t->io = *io;
@@ -388,6 +460,7 @@ void td3_init(td3_t *t, const td3_io_t *io, const uint8_t *eeprom, size_t eeprom
     t->bpm = 120;
     t->ui = TD3_UI_NORMAL;
     t->section = TD3_SECTION_A;
+    t->audition_key = 0xff;
     t->seq.sub_limit = 2;
     t->seq.blink_limit = 3;
     load_pattern(t);
@@ -415,9 +488,14 @@ void td3_set_adc(td3_t *t, uint8_t ch, uint32_t value)
         uint8_t m = td3_decode_mode(value);
         if (m != t->mode) {
             if (t->seq.active) seq_stop(t);
+            /* Leaving PATTERN WRITE for PATTERN PLAY saves a dirty working pattern */
+            /* (FUN_080039fc / FUN_08003a84); other destinations do not save. */
+            if (t->mode == TD3_MODE_PATTERN_WRITE && m == TD3_MODE_PATTERN_PLAY &&
+                t->pattern_dirty)
+                save_pattern(t);
             t->mode = m;
             if (m == TD3_MODE_PATTERN_WRITE || m == TD3_MODE_PATTERN_PLAY) load_pattern(t);
-            if (m != TD3_MODE_PATTERN_WRITE) t->ui = TD3_UI_NORMAL;
+            if (m != TD3_MODE_PATTERN_WRITE) { t->ui = TD3_UI_NORMAL; t->edit_armed = 0; }
             publish_led(t);
         }
     }
@@ -427,12 +505,37 @@ void td3_set_adc(td3_t *t, uint8_t ch, uint32_t value)
 
 static void enter_note(td3_t *t, int note)
 {
-    uint8_t i = t->note_index;
-    uint8_t steps = pattern_steps(t);
-    if (i >= steps) i = 0;
-    t->pat[1 + i] = (uint8_t)(note & 0x7f);
-    t->note_index = (uint8_t)((i + 1) % steps);
+    /* FUN_08006bb4: if cursor < pattern steps: optional insert shift (flag 0x2000036c set
+     * after the first note of an editing session) then write pitch at cursor, clear its
+     * accent/slide flags, advance cursor. */
+    uint8_t steps = t->pat[0x32];
+    if (steps > 16) steps = 16;
+    uint8_t cur = t->note_index;
+    if (cur >= steps) return;
+    if (t->edit_insert) {
+        for (int u = (int)steps - 1; u > (int)cur; u--)
+            t->pat[1 + u] = t->pat[u];
+    }
+    t->pat[1 + cur] = (uint8_t)(note & 0x7f);
+    t->pat[0x11 + cur] = 0;
+    t->pat[0x21 + cur] = 0;
+    t->note_index = (uint8_t)(cur + 1u);
+    t->edit_insert = 1;
+    t->pattern_dirty = 1;
     publish_cv(t, td3_note_to_cv(note));
+}
+
+/* 0 note, 1 tie, 2 rest; also advances the time cursor and exits TIME at the end */
+static void time_advance(td3_t *t)
+{
+    uint8_t steps = pattern_steps(t);
+    t->pattern_dirty = 1;
+    t->step_index++;
+    if (t->step_index >= steps) {
+        t->step_index = 0;
+        t->ui = TD3_UI_NORMAL;
+        publish_led(t);
+    }
 }
 
 static void time_set_step(td3_t *t, int kind) /* 0 note, 1 tie, 2 rest */
@@ -442,8 +545,11 @@ static void time_set_step(td3_t *t, int kind) /* 0 note, 1 tie, 2 rest */
     uint16_t mask = (uint16_t)(t->pat[0x34] | ((uint16_t)t->pat[0x35] << 8));
     uint16_t rest = (uint16_t)(t->pat[0x36] | ((uint16_t)t->pat[0x37] << 8));
     if (kind == 0) { mask |= bit; rest &= (uint16_t)~bit; }
-    else if (kind == 1) { mask &= (uint16_t)~bit; rest &= (uint16_t)~bit; }
-    else { rest |= bit; }
+    else if (kind == 1) {
+        if (s == 0) mask |= 1u;       /* step 0 cannot be a tie (stock special case) */
+        else mask &= (uint16_t)~bit;
+        rest &= (uint16_t)~bit;
+    } else { rest |= bit; }           /* ACCENT in time mode marks a rest; mask untouched */
     t->pat[0x34] = (uint8_t)(mask & 0xff);
     t->pat[0x35] = (uint8_t)(mask >> 8);
     t->pat[0x36] = (uint8_t)(rest & 0xff);
@@ -455,8 +561,8 @@ static void ui_press(td3_t *t, uint8_t id)
     switch (id) {
     case TD3_KEY_PITCH_MODE:
         if (t->mode == TD3_MODE_PATTERN_WRITE) {
-            if (t->ui == TD3_UI_PITCH) t->note_index = 0; /* back to start */
-            else { t->ui = TD3_UI_PITCH; t->note_index = 0; publish_led(t); }
+            if (t->ui == TD3_UI_PITCH) { t->note_index = 0; t->edit_insert = 0; }
+            else { t->ui = TD3_UI_PITCH; t->note_index = 0; t->edit_insert = 0; publish_led(t); }
         }
         return;
     case TD3_KEY_TIME_MODE:
@@ -467,31 +573,59 @@ static void ui_press(td3_t *t, uint8_t id)
         return;
     case TD3_KEY_FUNCTION:
         if (t->ui != TD3_UI_NORMAL) { t->ui = TD3_UI_NORMAL; publish_led(t); }
+        else publish_led(t); /* FUNCTION page LEDs */
         return;
     case TD3_KEY_ACCENT:
         if (t->ui == TD3_UI_PITCH) {
-            t->pat[0x11 + (t->note_index % 16)] ^= 1;
+            if (t->edit_armed) {
+                t->pat[0x11 + (t->note_index % 16)] ^= 1;
+                t->pattern_dirty = 1;
+            }
         } else if (t->ui == TD3_UI_TIME) {
             time_set_step(t, 2);
-        } else {
+            time_advance(t);
+        } else if (!t->key_down[TD3_KEY_FUNCTION]) {
             t->section = TD3_SECTION_A; publish_led(t);
         }
         return;
     case TD3_KEY_SLIDE:
         if (t->ui == TD3_UI_PITCH) {
-            t->pat[0x21 + (t->note_index % 16)] ^= 1;
-        } else {
+            if (t->edit_armed) {
+                t->pat[0x21 + (t->note_index % 16)] ^= 1;
+                t->pattern_dirty = 1;
+            }
+        } else if (t->ui == TD3_UI_TIME) {
+            /* SLIDE has no function in TIME mode */
+        } else if (!t->key_down[TD3_KEY_FUNCTION]) {
             t->section = TD3_SECTION_B; publish_led(t);
         }
         return;
     case TD3_KEY_DOWN:
-        if (t->ui == TD3_UI_TIME) { time_set_step(t, 0); return; }
+        if (t->ui == TD3_UI_TIME) { time_set_step(t, 0); time_advance(t); return; }
         return; /* else octave modifier while held */
     case TD3_KEY_UP:
-        if (t->ui == TD3_UI_TIME) { time_set_step(t, 1); return; }
+        if (t->ui == TD3_UI_TIME) { time_set_step(t, 1); time_advance(t); return; }
         return; /* else octave modifier while held */
+    case TD3_KEY_WRITE_NEXT:
+        return; /* cursor advance happens on release; held acts as modifier */
     default:
         break;
+    }
+
+    if (t->ui == TD3_UI_NORMAL) {
+        if (t->key_down[TD3_KEY_FUNCTION]) {
+            if (id == 12) { /* G# = CPY */
+                memcpy(t->clipboard, t->pat, TD3_PATTERN_BYTES);
+                t->clipboard_valid = 1;
+            } else if (id == 14 && t->clipboard_valid) { /* A# = PST */
+                memcpy(t->pat, t->clipboard, TD3_PATTERN_BYTES);
+                save_pattern(t);
+            }
+            return;
+        }
+        uint8_t slot = key_to_slot(id);
+        if (slot != 0xff) { select_pattern(t, slot); return; }
+        return;
     }
 
     if (id >= TD3_KEY_KB_FIRST && id <= 16 && t->ui == TD3_UI_PITCH) {
@@ -503,6 +637,13 @@ static void ui_press(td3_t *t, uint8_t id)
         if (note < TD3_NOTE_MIN) note = TD3_NOTE_MIN;
         if (note > TD3_NOTE_MAX) note = TD3_NOTE_MAX;
         enter_note(t, note);
+        /* Pitch entry auditions the note while the key is held (gate + MIDI note on) */
+        t->audition_key = id;
+        t->accent = 0;
+        t->gate = 1;
+        publish_gate(t);
+        seq_note_on(t, note, 0x50);
+        publish_led(t);
     }
 }
 
@@ -510,31 +651,44 @@ static void ui_press(td3_t *t, uint8_t id)
 
 static void ui_command(td3_t *t, uint8_t id)
 {
-    uint8_t steps = pattern_steps(t);
     switch (id) {
     case TD3_KEY_WRITE_NEXT:
-        if (t->ui == TD3_UI_PITCH) {
-            uint8_t i = t->note_index % steps;
-            int note = (t->pat[1 + i] & 0x7f);
-            if (note < TD3_NOTE_MIN) note = TD3_NOTE_MIN;
-            publish_cv(t, td3_note_to_cv(note));
-            t->note_index = (uint8_t)((i + 1) % steps);
-        } else if (t->ui == TD3_UI_TIME) {
-            t->step_index = (uint8_t)((t->step_index + 1) % steps);
+        /* Long hold (~75 ms) in PATTERN WRITE: FUN_08008f8c previews the cursor note
+         * in pitch mode (CV + gate, no MIDI) and arms the accent/slide toggle flag. */
+        if (t->mode == TD3_MODE_PATTERN_WRITE && t->ui == TD3_UI_PITCH) {
+            uint8_t steps = t->pat[0x32];
+            if (steps > 16) steps = 16;
+            if (t->note_index < steps) {
+                int pn = (int)(t->pat[1 + t->note_index] & 0x7f);
+                t->edit_armed = 1;
+                cv_set_note(t, pn);
+                if (!t->gate) { t->gate = 1; publish_gate(t); }
+            }
         }
         break;
     case TD3_KEY_BACK:
         if (t->ui == TD3_UI_PITCH) {
             if (t->note_index > 0) t->note_index--;
-            else t->note_index = (uint8_t)(steps - 1);
-        } else if (t->ui == TD3_UI_TIME) {
-            if (t->step_index > 0) t->step_index--;
         }
         break;
     case TD3_KEY_CLEAR:
+        /* Hold pattern-select key + CLEAR: select that slot, reset its buffer and write EEPROM */
+        if (t->ui == TD3_UI_NORMAL && t->mode == TD3_MODE_PATTERN_WRITE) {
+            static const uint8_t whites[8] = { 4, 6, 8, 9, 11, 13, 15, 16 };
+            for (unsigned i = 0; i < 8; i++) {
+                if (t->key_down[whites[i]]) {
+                    t->pattern_slot = (uint8_t)i;
+                    clear_pattern_buffer(t);
+                    save_pattern(t);
+                    publish_led(t);
+                    break;
+                }
+            }
+        }
         break;
     case TD3_KEY_START_STOP:
         if (t->mode == TD3_MODE_PATTERN_PLAY || t->mode == TD3_MODE_PATTERN_WRITE) {
+            if (t->mode == TD3_MODE_PATTERN_WRITE && t->pattern_dirty) save_pattern(t);
             if (!t->seq.active) seq_start(t);
             else seq_stop(t);
         }
@@ -558,6 +712,30 @@ void td3_key_raw(td3_t *t, uint8_t id, uint8_t down)
         t->key_down[id] = 0;
         t->key_state[id] = 0;
         t->key_cd[id] = 0;
+        if (id == TD3_KEY_WRITE_NEXT) {
+            /* WRITE/NEXT release: end preview gate, clear armed flag, advance cursor,
+             * or leave TIME at the end */
+            t->edit_armed = 0;
+            if (t->ui == TD3_UI_PITCH) {
+                uint8_t steps = pattern_steps(t);
+                if (t->gate) { t->gate = 0; publish_gate(t); }
+                if (t->note_index < steps) t->note_index++;
+            } else if (t->ui == TD3_UI_TIME) {
+                uint8_t steps = pattern_steps(t);
+                if (t->step_index < (uint8_t)(steps ? steps - 1 : 0)) t->step_index++;
+                else { t->ui = TD3_UI_NORMAL; publish_led(t); }
+            }
+        } else if (id == TD3_KEY_FUNCTION) {
+            publish_led(t); /* restore normal LEDs after FUNCTION page */
+        }
+        if (id == t->audition_key && t->seq.note_active) {
+            /* End the pitch-entry audition: gate off + MIDI note off */
+            t->gate = 0;
+            publish_gate(t);
+            seq_note_off(t);
+            t->audition_key = 0xff;
+            publish_led(t);
+        }
     }
 }
 

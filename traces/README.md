@@ -25,7 +25,10 @@ pattern's LED) and are masked out by `tools/trace_diff.mjs`; all other bits must
 | `play_pattern.json` | PATTERN PLAY: START/STOP held 250 units, then 1400 units of playback: CV/gate/accent/slide/LED edges and MIDI OUT bytes |
 | `play_long.json` | PATTERN PLAY block 0 (16 steps straight, 2 bars): notes, ties, rests, slides + descending glide, accented note, pattern wrap, 6150 units |
 | `play_up.json` | PATTERN PLAY block 16 (16 steps straight, 13 notes): accents, slides + descending and **ascending** glide, 2600 units |
-| `play_long.phases`, `play_up.phases` | trace config for the runner: scan-tick/TIMER14 phase hints plus group_adc/run_units/scenario/eeprom_out |
+| `edit_pitch.json` | scripted PATTERN WRITE edit: pitch entry/audition, WRITE/NEXT preview + accent/slide toggles, START save, playback with edited glide; 5770 units |
+| `edit_ops.json` | scripted storage ops: FUNCTION+CPY/PST between slots, section B select, hold-pattern+CLEAR; verifies EEPROM via initial/final hashes (LED events masked) |
+| `edit_pitch.script`, `edit_ops.script` | key/adc scripts shared by `emu/record_edit.mjs` and `tests/edit_run.c` |
+| `play_long.phases`, `play_up.phases`, `edit_*.phases` | trace config for the runner: phase hints plus scenario/eeprom/script/mask/tolerances |
 | `boot_eeprom.bin/.json` | EEPROM contents after blank-EEPROM boot (defaults + 64 patterns) |
 | `eeprom_panel.bin`, `eeprom_play.bin`, `eeprom_long.bin`, `eeprom_up.bin` | EEPROM after each scenario |
 
@@ -48,7 +51,14 @@ cd /workspace/td3-re/emu
 node record_golden.mjs /workspace/td3-base/traces   # panel_pitch + play_pattern + EEPROMs
 node record_long.mjs /workspace/td3-base/traces     # play_long (block 0)
 node record_up.mjs /workspace/td3-base/traces       # play_up (block 16)
+node record_edit.mjs /workspace/td3-base/traces edit_pitch   # scripted edit trace
+node record_edit.mjs /workspace/td3-base/traces edit_ops     # scripted storage trace
 ```
+Edit traces use `led_flash_mask: "0xffffff"` (all LED events ignored) because the stock LED
+display refresh runs on its own cadence and its FUNCTION-page LED word varies with slot/section;
+they verify EEPROM hashes, CV/gate/accent/slide and MIDI event streams instead (`edit_pitch`
+values are exact with max 6-unit timing delta; `edit_ops` verifies two byte-exact EEPROM
+transitions). LED page/refresh timing is a known approximation left for a later LED pass.
 After recording an event trace with glide segments, verify the within-bin `scan_phase_cycles`
 hint (recorder defaults to bin+0.17 units; the calibrated values are 8.17 for `play_long` and
 4.20 for `play_up`) by checking that the first glide CV sample's tick count matches stock; then

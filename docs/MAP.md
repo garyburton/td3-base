@@ -44,6 +44,26 @@ byte(be4+0x10)*8)*0x40 and reloads the 0x38-byte working buffer if changed. For 
 with default settings this is a same-pattern loop with step/noteIdx reset (port implements that
 reset). Track-mode chaining and pattern advance/selection in TRACK PLAY/WRITE are still to port.
 
+- slice 4 (pattern edit/storage): 5 ms scan key state machine extended for edit modes; pattern
+  select white keys C..C' = slots 0..7 (`key_to_slot`), section A/B from ACCENT/SLIDE keys,
+  EEPROM block = groupBank + section*8 + slot; `FUN_08006bb4` pitch entry (first note overwrites,
+  later notes insert-shift active tail using flag `0x2000036c`, clears accent/slide, cursor++,
+  auditions CV+gate+MIDI 90 vel 0x50 while key held, note off on release); WRITE/NEXT is a
+  delayed key (75 ms hold fires `FUN_08008f8c` preview: CV+gate of cursor note, arms `0x2000037c`;
+  release clears flag, gate off, advances cursor; short tap also advances on release); ACCENT/SLIDE
+  in pitch toggle accent/slide of cursor note only while `0x2000037c` armed; TIME mode keys
+  DOWN=note, UP=tie (step 0 forced note), ACCENT=rest, SLIDE inert, WN advances, all exit to
+  normal at pattern end; FUNCTION+black keys: G#(12)=CPY to buffer `0x20000ec2` + valid `0x20000414`,
+  A#(14)=PST (paste + immediate EEPROM save), F#(10)=CH chain toggle, C#(5)/D#(7)=track DEL/INS
+  (later slice); hold white key + long CLEAR selects that slot, resets buffer (flag=1, pitches
+  0x18, steps 16, rest 0xffff, mask 0) and writes EEPROM immediately; dirty flag `0x20000408` set
+  by edits, saved on START/STOP in PATTERN WRITE and on MODE switch WRITE→PLAY (`FUN_080039fc` /
+  `FUN_08003a84` → `FUN_08003b06` → EEPROM write); other mode switches/group or slot select do not
+  save; FUNCTION page LED word depends on slot/section (not fully modelled; edit traces mask all
+  LED bits); display LED refresh runs on its own cadence so edit traces verify EEPROM + music/IO
+  events, not LED edge timing. `traces/edit_pitch.script`, `traces/edit_ops.script` drive both
+  `emu/record_edit.mjs` and `tests/edit_run.c`; `tools/trace_diff.mjs` supports generic `events[]`.
+
 Trace method notes: golden traces from a mid-run snapshot carry the stock's tick phases.
 `play_long.phases` / `play_up.phases` supply the port's scan-tick and TIMER14 phase alignment
 (`scan_phase_cycles` is a within-bin hint, calibrated so glide samples match; `timer14_phase_cycles`
