@@ -1,0 +1,33 @@
+:root { --ink: #141516; --lit: #ff2b24; --unlit: #6d5353; --focus: #1f6fd1; }
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; background: #1b1c1e; }
+main { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+.devicebox { display: flex; justify-content: safe center; overflow-x: auto; }
+.device { position: relative; flex: none; width: min(100%, 1600px, (100vh - 16px) * 1.904); aspect-ratio: 1984 / 1042;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+@supports (height: 100dvh) { .device { width: min(100%, 1600px, (100dvh - 16px) * 1.904); } }
+svg#panel { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+  font-family: "Barlow Semi Condensed", "Arial Narrow", Arial, sans-serif; fill: var(--ink); }
+.hit { position: absolute; touch-action: none; cursor: pointer; -webkit-tap-highlight-color: transparent; border-radius: 6px; outline: none; }
+.hit.knob { cursor: ns-resize; border-radius: 50%; }
+.hit:focus-visible { box-shadow: 0 0 0 3px var(--focus); }
+.cap { transition: transform .04s; }
+.held .cap { transform: translateY(4px); filter: brightness(.86); }
+.latched .face { stroke: var(--focus); stroke-width: 5; }
+.led { fill: var(--unlit); }
+.led.lit { fill: var(--lit); filter: drop-shadow(0 0 7px #ff4a40); }
+.rotate { display: none; }
+@media (orientation: portrait) and (max-width: 700px) {
+  .rotate { position: fixed; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem;
+    background: rgba(20, 21, 22, .96); color: #eee; text-align: center; padding: 2rem; font: 400 1rem/1.4 "Barlow", Arial, sans-serif; }
+  .rotate p { margin: 0; }
+  #rotate-title { font-size: 1.4rem; font-weight: 600; }
+  .rotate button { margin-top: 1.2rem; min-height: 44px; padding: 0 1.2rem; font: inherit; color: inherit; background: none; border: 1px solid #888; border-radius: 8px; }
+  .phone { width: 46px; height: 80px; border: 3px solid #eee; border-radius: 9px; margin-bottom: 1.4rem; animation: turn 2.4s ease-in-out infinite; }
+  .rotate.dismissed { display: none; }
+  /* carried on in portrait: keep the controls usable and scroll sideways */
+  .device { width: 900px; }
+}
+@keyframes turn { 0%, 25% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+@media (prefers-reduced-motion: reduce) { .phone { animation: none; transform: rotate(-90deg); } .cap { transition: none; } }
