@@ -1,0 +1,30 @@
+# settings_channel: FUNCTION+CH channel pages, EEPROM 0x3080 writes, channel-routed MIDI OUT
+init 1527 0xe00 0x600
+# FUNCTION+CH opens the out-channel page
+down 3
+wait 40
+key 10 80 40
+up 3
+wait 60
+# out channel 12: digit 1 (C=key4) then digit 2 (D=key6)
+key 4 80 40
+key 6 80 40
+# SLIDE -> in-channel page; channel 17 (omni): 1 then 7 (B=key15)
+key 21 80 40
+key 4 80 40
+key 15 80 40
+# ACCENT -> out-channel page; out channel 15: 1 then 5 (G=key11)
+key 19 80 40
+key 4 80 40
+key 11 80 40
+# FUNCTION+CH closes the page
+down 3
+wait 40
+key 10 80 40
+up 3
+wait 60
+# play: note on/off on channel 15 (0x9e/0x8e), STOP All Notes Off stays channel 1 (b0)
+key 1 250 60
+wait 500
+key 1 250 60
+wait 80

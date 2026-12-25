@@ -1,0 +1,27 @@
+# settings_sync: BACK+WRITE/NEXT sync page, clock source/rate writes, timeout close, pattern play
+init 1527 0xe00 0x600
+# enter sync page with BACK and WRITE/NEXT held together
+down 22
+down 23
+wait 300
+up 22
+up 23
+wait 80
+# source MIDI (selector 2 = key6), rate 48PPQ (selector 8 = key16)
+key 6 80 40
+key 16 80 40
+# source TRIG (selector 4 = key9), rate 2PPQ (selector 6 = key13)
+key 9 80 40
+key 13 80 40
+# source INT (selector 1 = key4), rate 24PPQ (selector 7 = key15)
+key 4 80 40
+key 15 80 40
+# wait past the 3 s auto-close timer
+wait 6200
+# page now closed: key6 selects pattern 2; START plays it (INT clock)
+key 6 60 60
+wait 80
+key 1 250 60
+wait 600
+key 1 250 60
+wait 80

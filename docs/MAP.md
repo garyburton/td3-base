@@ -79,6 +79,25 @@ slice 5 below.
   and `track_play` (642/642 event values exact, max Δu 1, EEPROM exact). Trace phases: scan 677040
   cycles, timer14 0, `f8_delay_cycles 6720` (stock main-loop MIDI clock drain latency ~0.08 unit).
 
+- slice 6 (settings / MIDI channel): EEPROM settings block `0x3080..0x308B` (magic byte 0 =
+  `A5`): `[1]` MIDI in channel 0..16 (16 = omni), `[2]` MIDI out channel 0..15,
+  `[10]` clock rate 0..3 (1PPs/2PPQ/24PPQ/48PPQ), `[11]` clock source 0..3
+  (INT/MIDI/USB/TRIG); `FUN_0800acfc` loads/validates (`FUN_0800ac78` defaults
+  `A5 00 00 0C 02 02 FF 00 01 60 02 00`). BACK+WRITE/NEXT opens the SYNC page while stopped
+  (selectors 1..4 source, 5..8 rate write `0x308B`/`0x308A`, auto-close 3 s). FUNCTION+CH opens
+  the channel pages (ACCENT = out, SLIDE = in; white keys 1..8, DOWN=9, UP=0; pressing 1 then
+  0..6 makes 10..16, 1 then 7 = 17 omni in-channel; single digit 1 stores channel 1 immediately
+  and still allows a second digit; write `0x3082` out / `0x3081` in; page closes after 3 s, or
+  5 s after a digit; FUNCTION+CH or START/other keys close it). MIDI OUT note on/off status uses
+  `0x90|out` / `0x80|out` (All Notes Off on STOP remains `B0 7B 00`); MIDI in channel and external
+  clock source/rate are stored for the MIDI-IN slice (source != INT must wait for external clock,
+  not yet modelled). Settings LEDs: number display reuses key LEDs (1..8 white, 9=DOWN, 0=UP) plus
+  CH and ACCENT/SLIDE; SYNC shows selectors 1..8 with source/rate flashing (page LED blink timing
+  approximated; settings traces mask LED events like edit traces). Traces: `settings_channel`
+  (51/51 non-LED events exact incl. MIDI channel-15 notes/offs and EEPROM bytes),
+  `settings_sync_select` (`0x308A/B` writes, EEPROM-exact), `settings_sync` (46/46 non-LED events
+  exact: sync page timeout close then pattern playback + EEPROM restored).
+
 Trace method notes: golden traces from a mid-run snapshot carry the stock's tick phases.
 `play_long.phases` / `play_up.phases` supply the port's scan-tick and TIMER14 phase alignment
 (`scan_phase_cycles` is a within-bin hint, calibrated so glide samples match; `timer14_phase_cycles`

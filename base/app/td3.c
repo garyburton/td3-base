@@ -46,10 +46,55 @@ static void publish_cv(td3_t *t, uint16_t cv)
 
 static uint32_t pattern_slot_led(uint8_t slot);
 
+/* Number display LEDs used by the settings pages: 1..8 = white keys 4..16,
+ * 9 = DOWN (key 17), 0 = UP (key 18). */
+static uint32_t digit_led(uint8_t d)
+{
+    static const uint32_t m[10] = {
+        0x100u, 0x400000u, 0x100000u, 0x40000u, 0x20000u,
+        0x8000u, 0x2000u, 0x800u, 0x400u, 0x200u
+    };
+    return m[d % 10u];
+}
+
+static uint32_t settings_led(const td3_t *t)
+{
+    uint32_t w = TD3_LED_POWER0 | TD3_LED_POWER1;
+    if (t->settings_ui == TD3_SETTINGS_SYNC) {
+        w |= 0x56ac00u; /* selectors 1..8 all lit */
+        uint8_t src = (uint8_t)(t->settings[11] & 3u);
+        uint8_t rate = (uint8_t)(t->settings[10] & 3u);
+        /* Current source (1..4) and rate (5..8) LEDs flash; approx 250 ms half-period. */
+        if ((t->now / (TD3_SCAN_CYCLES * 50u)) & 1u) {
+            w &= ~digit_led((uint8_t)(src + 1u));
+            w &= ~digit_led((uint8_t)(rate + 5u));
+        }
+        return w;
+    }
+    w |= 0x10000u; /* CH key 10 LED */
+    uint8_t value;
+    if (t->settings_ui == TD3_SETTINGS_CH_OUT) {
+        w |= TD3_LED_ACCENT;
+        value = (uint8_t)((t->settings[2] & 0x0fu) + 1u);
+    } else {
+        w |= TD3_LED_SLIDE;
+        value = (uint8_t)((t->settings[1] & 0x1fu) + 1u);
+    }
+    if (value >= 10u) {
+        w |= digit_led(1u);
+        w |= digit_led((uint8_t)(value - 10u));
+    } else {
+        w |= digit_led(value);
+    }
+    return w;
+}
+
 static void publish_led(td3_t *t)
 {
     uint32_t w = TD3_LED_POWER0 | TD3_LED_POWER1;
-    if (t->ui == TD3_UI_PITCH || t->ui == TD3_UI_TIME) {
+    if (t->settings_ui) {
+        w = settings_led(t);
+    } else if (t->ui == TD3_UI_PITCH || t->ui == TD3_UI_TIME) {
         w |= (t->ui == TD3_UI_PITCH) ? TD3_LED_PITCH : TD3_LED_TIME;
         /* Held keyboard keys light their note LEDs (keys 4,6,8,10,12,14,16) */
         static const uint32_t kl[7] = {
@@ -282,6 +327,147 @@ static void ee_write_bytes(td3_t *t, uint32_t addr, const uint8_t *src, uint32_t
         if (addr + i < t->eeprom_len) t->eeprom[addr + i] = src[i];
 }
 
+/* ---- settings block 0x3080..0x308B (FUN_0800acfc load / FUN_08003b06 writes) ---- */
+static void settings_load(td3_t *t)
+{
+    static const uint8_t def[TD3_SETTINGS_BYTES] = {
+        0xa5, 0x00, 0x00, 0x0c, 0x02, 0x02, 0xff, 0x00, 0x01, 0x60, 0x02, 0x00
+    };
+    if (t->eeprom && t->eeprom_len >= TD3_SETTINGS_ADDR + TD3_SETTINGS_BYTES &&
+        t->eeprom[TD3_SETTINGS_ADDR] == 0xa5)
+        memcpy(t->settings, t->eeprom + TD3_SETTINGS_ADDR, TD3_SETTINGS_BYTES);
+    else
+        memcpy(t->settings, def, TD3_SETTINGS_BYTES);
+    uint8_t *s = t->settings;
+    if (s[0] != 0xa5) { memcpy(s, def, TD3_SETTINGS_BYTES); return; }
+    if (s[1] >= 0x11) s[1] = 0;
+    if (s[2] >= 0x10) s[2] = 0;
+    if (s[3] > 0x18) s[3] = 0x0c;
+    if (s[4] >= 0x0d) s[4] = 0x02;
+    if (s[5] >= 0x03) s[5] = 0x02;
+    if (s[7] >= 0x03) s[7] = 0;
+    if (s[9] > 0x7f) s[9] = 0x60;
+    if (s[10] >= 4) s[10] = 2;
+    if (s[11] >= 4) s[11] = 0;
+}
+
+static void settings_write(td3_t *t, uint8_t off, uint8_t val)
+{
+    if (t->settings[off] == val) return;
+    t->settings[off] = val;
+    if (t->eeprom && t->eeprom_len >= TD3_SETTINGS_ADDR + TD3_SETTINGS_BYTES)
+        ee_write_bytes(t, TD3_SETTINGS_ADDR + off, &val, 1);
+}
+
+static void settings_close(td3_t *t)
+{
+    if (!t->settings_ui) return;
+    t->settings_ui = TD3_SETTINGS_NONE;
+    t->settings_pending1 = 0;
+    publish_led(t);
+}
+
+static void settings_open_channel(td3_t *t)
+{
+    if (t->settings_ui == TD3_SETTINGS_CH_OUT || t->settings_ui == TD3_SETTINGS_CH_IN) {
+        settings_close(t);
+        return;
+    }
+    t->settings_ui = TD3_SETTINGS_CH_OUT;
+    t->settings_pending1 = 0;
+    t->settings_until = t->now + TD3_SETTINGS_CLOSE_CYCLES;
+    publish_led(t);
+}
+
+static void settings_open_sync(td3_t *t)
+{
+    t->settings_ui = TD3_SETTINGS_SYNC;
+    t->settings_pending1 = 0;
+    t->settings_until = t->now + TD3_SETTINGS_CLOSE_CYCLES;
+    publish_led(t);
+}
+
+static void settings_channel_digit(td3_t *t, uint8_t digit)
+{
+    int in = (t->settings_ui == TD3_SETTINGS_CH_IN);
+    uint8_t off = in ? 1u : 2u;
+    uint8_t max_ch = in ? 17u : 16u;
+    uint8_t val;
+    if (digit == 0) {
+        if (!t->settings_pending1) return;
+        val = 9; /* 1 then 0 = channel 10 */
+        t->settings_pending1 = 0;
+    } else if (digit == 1) {
+        if (t->settings_pending1) {
+            val = 10; /* 1 then 1 = channel 11 */
+            t->settings_pending1 = 0;
+        } else {
+            t->settings_pending1 = 1;
+            val = 0; /* channel 1 shown/stored while waiting for a second digit */
+        }
+    } else {
+        if (t->settings_pending1 && (uint8_t)(10u + digit) <= max_ch)
+            val = (uint8_t)(10u + digit - 1u);
+        else
+            val = (uint8_t)(digit - 1u);
+        t->settings_pending1 = 0;
+    }
+    settings_write(t, off, val);
+    t->settings_until = t->now + TD3_SETTINGS_DIGIT_CYCLES;
+    publish_led(t);
+}
+
+/* Returns 1 when the key was consumed by the settings page, 0 after closing it
+ * (the caller then lets the key do its usual job, matching stock M64). */
+static int settings_handle_key(td3_t *t, uint8_t id)
+{
+    if (!t->settings_ui) return 0;
+    if (t->settings_ui == TD3_SETTINGS_SYNC) {
+        uint8_t slot = key_to_slot(id);
+        if (slot != 0xff) {
+            uint8_t selector = (uint8_t)(slot + 1u);
+            if (selector <= 4u) settings_write(t, 11, (uint8_t)(selector - 1u));
+            else settings_write(t, 10, (uint8_t)(selector - 5u));
+            t->settings_until = t->now + TD3_SETTINGS_CLOSE_CYCLES;
+            publish_led(t);
+            return 1;
+        }
+        settings_close(t);
+        return 0;
+    }
+    uint8_t slot = key_to_slot(id);
+    if (slot != 0xff) {
+        settings_channel_digit(t, (uint8_t)(slot + 1u));
+        return 1;
+    }
+    if (id == TD3_KEY_DOWN) { settings_channel_digit(t, 9); return 1; }
+    if (id == TD3_KEY_UP) { settings_channel_digit(t, 0); return 1; }
+    if (id == TD3_KEY_ACCENT) {
+        t->settings_pending1 = 0;
+        if (t->settings_ui == TD3_SETTINGS_CH_IN) {
+            t->settings_ui = TD3_SETTINGS_CH_OUT;
+            t->settings_until = t->now + TD3_SETTINGS_CLOSE_CYCLES;
+            publish_led(t);
+        }
+        return 1;
+    }
+    if (id == TD3_KEY_SLIDE) {
+        t->settings_pending1 = 0;
+        if (t->settings_ui == TD3_SETTINGS_CH_OUT) {
+            t->settings_ui = TD3_SETTINGS_CH_IN;
+            t->settings_until = t->now + TD3_SETTINGS_CLOSE_CYCLES;
+            publish_led(t);
+        }
+        return 1;
+    }
+    if (id == 10u && t->key_down[TD3_KEY_FUNCTION]) {
+        settings_close(t);
+        return 1;
+    }
+    settings_close(t);
+    return 0;
+}
+
 /* FUN_08003a84 / FUN_08006f60: write the 56-byte working pattern at the current block */
 static void save_pattern(td3_t *t)
 {
@@ -370,7 +556,7 @@ static void seq_note_on(td3_t *t, int pitch, uint8_t vel)
     t->seq.midi_note = note;
     t->seq.midi_vel = vel;
     t->seq.note_active = 1;
-    midi_send(t, 0x90);
+    midi_send(t, (uint8_t)(0x90u | (t->settings[2] & 0x0fu)));
     midi_send(t, note);
     midi_send(t, vel);
 }
@@ -382,7 +568,7 @@ static void seq_note_on_legato(td3_t *t, int pitch, uint8_t vel)
     t->seq.slide_note = note;
     t->seq.midi_vel = vel;
     t->seq.slide_pending = 1;
-    midi_send(t, 0x90);
+    midi_send(t, (uint8_t)(0x90u | (t->settings[2] & 0x0fu)));
     midi_send(t, note);
     midi_send(t, vel);
 }
@@ -390,7 +576,7 @@ static void seq_note_on_legato(td3_t *t, int pitch, uint8_t vel)
 /* FUN_08007d90: note off */
 static void seq_note_off(td3_t *t)
 {
-    midi_send(t, 0x80);
+    midi_send(t, (uint8_t)(0x80u | (t->settings[2] & 0x0fu)));
     midi_send(t, t->seq.midi_note);
     midi_send(t, 0x40);
     t->seq.note_active = 0;
@@ -615,6 +801,7 @@ void td3_init(td3_t *t, const td3_io_t *io, uint8_t *eeprom, size_t eeprom_len)
     track_apply_byte(t);
     t->transpose_global = 0;
     t->seq.transpose = 0;
+    settings_load(t);
     load_pattern(t);
     seq_set_tempo(t);
     t->next_scan = TD3_SCAN_CYCLES;
@@ -807,6 +994,7 @@ static void track_insert(td3_t *t)
 
 static void ui_press(td3_t *t, uint8_t id)
 {
+    if (t->settings_ui && settings_handle_key(t, id)) return;
     switch (id) {
     case TD3_KEY_PITCH_MODE:
         if (t->mode == TD3_MODE_PATTERN_WRITE) {
@@ -869,6 +1057,7 @@ static void ui_press(td3_t *t, uint8_t id)
 
     if (t->ui == TD3_UI_NORMAL) {
         if (t->key_down[TD3_KEY_FUNCTION]) {
+            if (id == 10u) { settings_open_channel(t); return; } /* FUNCTION+CH: MIDI channels */
             if (t->mode == TD3_MODE_TRACK_WRITE && !t->seq.active) {
                 if (id == 5) { track_delete(t); return; }   /* C# = DEL */
                 if (id == 7) { track_insert(t); return; }   /* D# = INS */
@@ -932,6 +1121,20 @@ static void ui_press(td3_t *t, uint8_t id)
 
 static void ui_command(td3_t *t, uint8_t id)
 {
+    /* BACK + WRITE/NEXT pressed together enter the SYNC settings page when stopped. */
+    if (id == TD3_KEY_BACK && t->key_down[TD3_KEY_WRITE_NEXT] &&
+        !t->key_fired[TD3_KEY_WRITE_NEXT]) {
+        t->key_fired[TD3_KEY_WRITE_NEXT] = 1;
+        if (!t->seq.active) settings_open_sync(t);
+        return;
+    }
+    if (id == TD3_KEY_WRITE_NEXT && t->key_down[TD3_KEY_BACK] &&
+        !t->key_fired[TD3_KEY_BACK]) {
+        t->key_fired[TD3_KEY_BACK] = 1;
+        if (!t->seq.active) settings_open_sync(t);
+        return;
+    }
+    if (t->settings_ui) settings_close(t);
     switch (id) {
     case TD3_KEY_WRITE_NEXT:
         /* Long hold (~75 ms): TRACK WRITE appends the selected pattern range to the track;
@@ -1083,6 +1286,7 @@ void td3_run_cycles(td3_t *t, uint64_t cycles)
 {
     uint64_t end = t->now + cycles;
     for (;;) {
+        if (t->settings_ui && t->now >= t->settings_until) settings_close(t);
         if (t->seq.f8_due && t->seq.f8_due <= t->now) {
             t->seq.f8_due = 0;
             drain_clock(t);
@@ -1116,6 +1320,7 @@ void td3_run_cycles(td3_t *t, uint64_t cycles)
         if (t->now >= end) break;
 
         uint64_t next = end;
+        if (t->settings_ui && t->settings_until < next) next = t->settings_until;
         if (t->seq.f8_due && t->seq.f8_due < next) next = t->seq.f8_due;
         if (t->start_pending && t->start_pending_at < next) next = t->start_pending_at;
         if (t->next_scan && t->next_scan < next) next = t->next_scan;

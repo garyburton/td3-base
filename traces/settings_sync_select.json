@@ -1,0 +1,38 @@
+{
+ "format": "td3-base golden trace v1",
+ "scenario": "settings_sync_select",
+ "description": "Mode/edit-command trace: pattern editing, saving and storage operations",
+ "units_per_ms": 2,
+ "led_flash_mask": "0xffffff",
+ "time_tolerance": 64,
+ "led_time_tolerance": 64,
+ "cv_value_tolerance": 0,
+ "script": "settings_sync_select.script",
+ "timer14_period": 16800,
+ "timer14_phase_cycles": 0,
+ "scan_phase_cycles": 0,
+ "unit_cycles": 84000,
+ "initial": {
+  "led": "0x4b",
+  "cv": "0x20cf",
+  "gate": 0,
+  "accent": 0,
+  "slide": 0,
+  "eeprom": "a46f3e02d87f48333b7955ea0f666ced51e492b0481bb79e2816801014c9aa9f"
+ },
+ "events": [
+  {
+   "u": 28,
+   "led": "0x56ac03"
+  }
+ ],
+ "final": {
+  "led": "0x56ac03",
+  "cv": "0x20cf",
+  "gate": 0,
+  "accent": 0,
+  "slide": 0,
+  "eeprom": "844fe3efe34a0996b9270fe79d19a0cbd199f59e14381eb11cbf4828be8401cf"
+ },
+ "eeprom": "eeprom_settings_sync_select.bin"
+}

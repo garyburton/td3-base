@@ -5,7 +5,7 @@ official 1.3.7 image) with **1:1 functional parity**, intended as the TD-3 equiv
 `fm1-base`: a reusable base layer that custom firmwares build on (as a git submodule) and that
 also compiles for the browser (WASM + AudioWorklet), like the fm1 web emulator.
 
-Status: **slices 1–5 done (host, parity)** — the C port reproduces all golden traces recorded
+Status: **slices 1–6 done (host, parity)** — the C port reproduces all golden traces recorded
 from the stock 1.3.7 firmware via `tools/parity.sh`:
 - `panel_pitch`: knob decoders, key→note mapping, pitch CV formula, PITCH/TIME/FUNCTION modes,
   octave modifiers, section A/B, LED composition (15/15 checkpoints).
@@ -26,8 +26,16 @@ from the stock 1.3.7 firmware via `tools/parity.sh`:
   latency on START, STOP All Notes Off/FC MIDI. `track_write`: 293/293 event values exact, max
   timestamp delta 6 units, EEPROM byte-exact. `track_play`: 642/642 event values exact, max
   timestamp delta 1 unit, EEPROM byte-exact.
+- `settings_channel` + `settings_sync` + `settings_sync_select`: settings block (`0x3080` magic
+  + channels/source/rate), FUNCTION+CH MIDI out/in channel pages, BACK+WRITE/NEXT sync page,
+  EEPROM byte writes, timeout close, channel-routed MIDI OUT note statuses. `settings_channel`:
+  51/51 non-LED event values exact, EEPROM byte-exact; `settings_sync` 46/46 non-LED events
+  exact (sync page timeout close then pattern playback, EEPROM restored); `settings_sync_select`
+  EEPROM byte-exact (`0x308A=3`, `0x308B=2`). LED page blink timing is approximated and masked
+  in these traces.
 
-Next slices: MIDI IN/sync, CH/settings/calibration/service modes, then device HAL (GD32 + web
+Next slices: MIDI IN/sync (DIN USART0 RX, external clock start/notes, channel-in filtering),
+USB MIDI, calibration/service modes, boot/EEPROM init slice, then device HAL (GD32 + web
 WASM/AudioWorklet). LED display refresh/page timing remains a documented approximation.
 
 ## Layout (planned, mirroring fm1-base)

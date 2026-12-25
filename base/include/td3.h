@@ -14,6 +14,8 @@
 #define TD3_TRACK_BYTES       0xFDu   /* 250 entries + len (+0xFA) + saved pos (+0xFB) */
 #define TD3_EEPROM_TRACK_BASE 0x1000u /* + track_index*0x100, 7 tracks */
 #define TD3_EEPROM_READ_CYCLES 301560u /* bit-banged 0x38-byte pattern read (~3.59 units) */
+#define TD3_SETTINGS_ADDR     0x3080u
+#define TD3_SETTINGS_BYTES    12u
 
 /* Key ids (matrix order; see docs/MAP.md) */
 #define TD3_KEY_CLEAR         0
@@ -41,6 +43,14 @@ enum {
 /* Edit state inside PATTERN WRITE */
 enum { TD3_UI_NORMAL = 0, TD3_UI_PITCH = 1, TD3_UI_TIME = 2 };
 
+/* Settings overlay pages (BACK+WRITE/NEXT = sync; FUNCTION+CH = MIDI channels). */
+enum {
+    TD3_SETTINGS_NONE    = 0,
+    TD3_SETTINGS_SYNC    = 1,
+    TD3_SETTINGS_CH_OUT  = 2,
+    TD3_SETTINGS_CH_IN   = 3
+};
+
 /* Pattern section A/B (ACCENT / SLIDE LEDs) */
 enum { TD3_SECTION_A = 0, TD3_SECTION_B = 1 };
 
@@ -58,6 +68,9 @@ enum { TD3_SECTION_A = 0, TD3_SECTION_B = 1 };
 
 /* Main-loop key/scan tick (5 ms): stock 1 ms flag divided through FUN_08008884 */
 #define TD3_SCAN_CYCLES ((uint64_t)TD3_CPU_HZ * 5u / 1000u)
+/* Settings pages close after 3 s; a channel digit extends that to 5 s. */
+#define TD3_SETTINGS_CLOSE_CYCLES ((uint64_t)TD3_SCAN_CYCLES * 600u)
+#define TD3_SETTINGS_DIGIT_CYCLES ((uint64_t)TD3_SCAN_CYCLES * 1000u)
 
 /* TIMER14 glide tick: PSC 0, CAR 0x419F (100 us, 5 ticks per trace unit) */
 #define TD3_T14_CYCLES 16800u
@@ -164,6 +177,13 @@ typedef struct td3 {
     uint16_t pat_addr;                /* 0x20000404: loaded pattern block */
     uint8_t start_pending;            /* track START waiting on pattern EEPROM read */
     uint64_t start_pending_at;
+
+    /* EEPROM settings block 0x3080..0x308B (magic A5): [1]=MIDI in 0..16,
+     * [2]=MIDI out 0..15, [10]=clock rate 0..3, [11]=clock source 0..3. */
+    uint8_t settings[TD3_SETTINGS_BYTES];
+    uint8_t settings_ui;              /* TD3_SETTINGS_* overlay page */
+    uint8_t settings_pending1;        /* first digit 1 held for two-digit channel entry */
+    uint64_t settings_until;          /* auto-close deadline (cycles) */
 
     td3_seq_t seq;
 
