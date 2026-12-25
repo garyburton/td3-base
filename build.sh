@@ -67,6 +67,10 @@ case "${1:---host}" in
       "$ROOT/base/app/usb.c" "$ROOT/base/app/td3.c" \
       -lgcc -o "$ROOT/build/td3-firmware.elf"
     "$BIN/arm-none-eabi-objcopy" -O binary "$ROOT/build/td3-firmware.elf" "$ROOT/build/td3-firmware.bin"
+    TPL="${SYX_TEMPLATE:-/workspace/td3-re/fw/td3_1.3.7_official.syx}"
+    if [ -f "$TPL" ]; then
+      python3 "$ROOT/tools/td3fw.py" encode "$TPL" "$ROOT/build/td3-firmware.bin" "$ROOT/build/td3-firmware.syx" >/dev/null
+    fi
     echo "built $ROOT/build/td3-firmware.elf ($(wc -c < "$ROOT/build/td3-firmware.bin") bytes)"
     ;;
   *)
