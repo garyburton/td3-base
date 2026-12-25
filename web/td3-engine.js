@@ -4,9 +4,12 @@
 //   adcChannels[3], ledWord, midiTx[], gpio[0/1].octl, timers[0x40000000].chcv[0],
 //   setKey(id, down), runCycles(cycles), plus runUnits(units) for parity tests.
 export async function createEngine(options = {}) {
-  const modUrl = options.moduleUrl || new URL('../build/td3-web.mjs', import.meta.url);
-  const factory = options.factory || (await import(modUrl)).default;
-  const mod = await factory();
+  const modUrl = new URL(options.moduleUrl || '../build/td3-web.mjs', import.meta.url);
+  const ver = modUrl.search;
+  const factory = options.factory || (await import(modUrl.href)).default;
+  const mod = await factory(ver && !options.factory
+    ? { locateFile: (p) => new URL(p, modUrl).href + ver }
+    : undefined);
   const seed = (options.seed ?? 0x13579bdf) >>> 0;
   mod._td3_web_init(seed);
 
