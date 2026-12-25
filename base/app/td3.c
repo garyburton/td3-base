@@ -636,11 +636,13 @@ static void seq_pattern_end(td3_t *t)
             t->track_jump = 0;
         }
         uint8_t b = t->track[t->track_pos];
+        uint8_t old_sec = t->section;
         t->seq.transpose = (uint8_t)(b >> 4);
         sync_slot_section(t, (uint8_t)(b & 0xf));
         t->seq.step = 0;
         t->seq.note_idx = 0;
         reload_pattern_current(t);
+        if (t->section != old_sec) publish_led(t);
         return;
     }
     if (t->mode == TD3_MODE_TRACK_WRITE) {
@@ -716,7 +718,7 @@ static void seq_half_step(td3_t *t)
 static void seq_step_wrap(td3_t *t)
 {
     if (!t->seq.active) return;
-    if (t->seq.step == 0) {
+    if (t->seq.step == 0 && t->mode >= TD3_MODE_PATTERN_PLAY) {
         t->seq.blink_cur = t->seq.blink_limit;
         t->seq.blink_bit = 0;
         publish_led(t);
@@ -884,7 +886,8 @@ static void seq_start_common(td3_t *t, int external)
     t->slot_enabled = 1;
     t->seq.blink_cur = 0;
     t->seq.blink_bit = 1;
-    t->blink_toggle_at = external ? 0 : (t->now + (uint64_t)570u * 84000u);
+    t->blink_toggle_at = external ? 0 :
+        (t->now + (uint64_t)((t->mode < TD3_MODE_PATTERN_PLAY) ? 520u : 570u) * 84000u);
     t->led_seed_until = 0;
     t->seq.sub_cur = 0;
     seq_apply_limits(t);
