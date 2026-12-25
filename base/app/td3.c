@@ -91,6 +91,7 @@ static uint32_t settings_led(const td3_t *t)
 static void seed_blink(td3_t *t)
 {
     t->slot_enabled = 1;
+    if (!t->edit_blink_next) t->edit_blink_next = t->now + TD3_LED_SEED_CYCLES;
     if (t->seq.active) t->seq.blink_bit = 1;
 }
 
@@ -381,6 +382,9 @@ static void settings_close(td3_t *t)
     if (!t->settings_ui) return;
     t->settings_ui = TD3_SETTINGS_NONE;
     t->settings_pending1 = 0;
+    t->slot_enabled = 1;
+    t->edit_blink_phase = 1;
+    t->edit_blink_next = 0;
     publish_led(t);
 }
 
@@ -488,6 +492,7 @@ static int settings_handle_key(td3_t *t, uint8_t id)
         settings_close(t);
         return 1;
     }
+    if (id == TD3_KEY_FUNCTION) return 1; /* FUNCTION held for the CH close combo */
     settings_close(t);
     return 0;
 }
@@ -565,6 +570,7 @@ static void seq_apply_limits(td3_t *t)
 /* FUN_08007d40 */
 static void seq_blink(td3_t *t)
 {
+    if (t->blink_toggle_at) return; /* internal playback uses timed blink schedule */
     t->seq.blink_cur++;
     if (t->seq.blink_cur > t->seq.blink_limit) {
         t->seq.blink_cur = 0;
@@ -882,6 +888,7 @@ static void seq_start_common(td3_t *t, int external)
     t->slot_enabled = 1;
     t->seq.blink_cur = 0;
     t->seq.blink_bit = 1;
+    t->blink_toggle_at = external ? 0 : (t->now + (uint64_t)570u * 84000u);
     t->led_seed_until = 0;
     t->seq.sub_cur = 0;
     seq_apply_limits(t);
@@ -924,6 +931,8 @@ static void seq_stop(td3_t *t)
     t->seq.glide_active = 0;
     t->seq.clock_pending = 0;
     t->seq.f8_due = 0;
+    t->blink_toggle_at = 0;
+    t->edit_blink_next = 0; /* STOP leaves slot LED in its current phase */
     publish_led(t);
 }
 
@@ -1911,13 +1920,14 @@ static void ui_command(td3_t *t, uint8_t id)
                     seq_start(t);
                 }
             } else {
+                t->slot_enabled = 0; /* local START/STOP stop clears slot LED */
                 seq_stop(t);
             }
         } else {
             if (t->mode == TD3_MODE_PATTERN_WRITE && t->pattern_dirty) save_pattern(t);
             if (t->settings[11] != 0u) ext_key_start(t);
             else if (!t->seq.active) seq_start(t);
-            else seq_stop(t);
+            else { t->slot_enabled = 0; seq_stop(t); }
         }
         break;
     default:
@@ -2306,6 +2316,11 @@ void td3_run_cycles(td3_t *t, uint64_t cycles)
                     t->now >= t->settings_sync_next) {
                     t->settings_sync_phase ^= 1;
                     t->settings_sync_next += TD3_SYNC_FLASH_CYCLES;
+                    publish_led(t);
+                }
+                if (t->seq.active && t->blink_toggle_at && t->now >= t->blink_toggle_at) {
+                    t->blink_toggle_at += (uint64_t)600u * 84000u;
+                    t->seq.blink_bit ^= 1;
                     publish_led(t);
                 }
                 if (t->seq.active) {

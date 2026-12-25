@@ -243,6 +243,7 @@ typedef struct td3 {
     uint8_t slot_enabled;             /* selected-slot LED enabled by key/WRITE events */
     uint8_t edit_blink_phase;         /* global 600-unit edit blink phase */
     uint64_t edit_blink_next;         /* next global edit blink toggle */
+    uint64_t blink_toggle_at;         /* internal-playback timed slot blink toggle */
     uint64_t fn_redraw_at;            /* deferred normal-LED redraw after FUNCTION subpage exit */
     uint8_t service_seen[TD3_KEY_COUNT];
     uint8_t service_i;                /* tuning repeat phase counter */
