@@ -312,6 +312,11 @@ slice 5 below.
   slot 1); entering PITCH/TIME or returning via FUNCTION resets the blink bit. Trace `led_slot`
   (key 6 hold/release, PITCH entry, C note) unmasked matches all 13 events exactly.
 
+- slice 23 (edit-mode slot LED timeout): stock slot LED lit by key press turns off once ~520
+  trace units (260 ms) later even with no playback; port adds `TD3_LED_SEED_CYCLES` and
+  `led_seed_until` checked on the 5 ms scan tick, cleared when entering PITCH/TIME or
+  returning via FUNCTION. Trace `led_blink` (2 events, 1100 units) matches exactly.
+
 Trace method notes: golden traces from a mid-run snapshot carry the stock's tick phases.
 `play_long.phases` / `play_up.phases` supply the port's scan-tick and TIMER14 phase alignment
 (`scan_phase_cycles` is a within-bin hint, calibrated so glide samples match; `timer14_phase_cycles`

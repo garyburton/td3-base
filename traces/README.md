@@ -38,6 +38,7 @@ pattern's LED) and are masked out by `tools/trace_diff.mjs`; all other bits must
 | `led_keys.json` | unmasked LED parity: FUNCTION page includes selected pattern slot LED, key scan seeds pattern LED blink phase; 2 events exact |
 | `led_pitch.json` | unmasked LED parity: PITCH/TIME page entry/exit and held white-key note LEDs (all 8 keys); 35 events exact |
 | `led_slot.json` | unmasked LED parity: pattern-select key seeds slot LED blink phase and retains slot LED; PITCH held-note LEDs; 13 events exact |
+| `led_blink.json` | unmasked LED parity: edit-mode slot LED one-shot 260 ms timeout turns off without playback; 2 events exact |
 | `track_write.json` | scripted TRACK WRITE: track entry append (WRITE/NEXT), transpose/position, DEL/INS with EEPROM rewrite, playback/stop; 293 events, EEPROM byte-exact |
 | `track_play.json` | scripted TRACK PLAY: 5-entry track chaining (slide/glide, ties, transpositions, track wrap), START/STOP; 642 events, EEPROM byte-exact |
 | `settings_channel.json` | scripted FUNCTION+CH channel pages: out channel 12 -> 15, in channel 17 (omni), EEPROM `0x3081/0x3082`, playback with MIDI OUT on channel 15 and STOP CC123 on channel 1; 51/51 non-LED events exact, EEPROM byte-exact (LED masked) |
