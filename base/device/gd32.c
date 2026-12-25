@@ -149,3 +149,29 @@ void td3_gd32_init(void)
     RG(GPIOA_BASE, GPIO_CTL0) = ctl_a;
     for (int i = 0; i < 24; i++) k_prev[i] = 0;
 }
+
+
+/* ---- ADC IN0..IN2 continuous scan (24 halfwords) -> DMA channel 0 ring ---- */
+#define ADC_BASE 0x40012400u
+#define DMA_BASE 0x40020000u
+void td3_gd32_adc_init(uint16_t *ring)
+{
+    /* Sequence: IN0, IN1, IN2 (3 conversions, 8 scans per 24-entry ring). */
+    RG(ADC_BASE, 0x2cu) = (2u << 20);                 /* RSQ0: RL=3 */
+    RG(ADC_BASE, 0x34u) = 0u | (1u << 5) | (2u << 10); /* RSQ2: IN0, IN1, IN2 */
+    RG(ADC_BASE, 0x08u) = 0x3u;                        /* CTL1: ADCON + CONT */
+    /* DMA ch0: paddr ADC_RDATA, halfword memory, circular, 24 entries. */
+    RG(DMA_BASE, 0x08u + 0x04u) = 24u;
+    RG(DMA_BASE, 0x08u + 0x08u) = 0x4001244cu;
+    RG(DMA_BASE, 0x08u + 0x0cu) = (uint32_t)(uintptr_t)ring;
+    RG(DMA_BASE, 0x08u) = (1u << 12) | (1u << 5) | 1u;
+    RG(ADC_BASE, 0x08u) = 0x3u;                        /* write after DMA armed */
+}
+void td3_gd32_adc_read(const uint16_t *ring, uint16_t out[3])
+{
+    for (int ch = 0; ch < 3; ch++) {
+        uint32_t sum = 0;
+        for (int i = 0; i < 8; i++) sum += ring[i * 3 + ch];
+        out[ch] = (uint16_t)(sum / 8u);
+    }
+}

@@ -16,5 +16,7 @@ void td3_gd32_midi_out(uint8_t byte);
 void td3_gd32_ee_read(void *ctx, uint32_t addr, uint8_t *dst, uint32_t len);
 void td3_gd32_ee_write(void *ctx, uint32_t addr, const uint8_t *src, uint32_t len);
 void td3_gd32_scan_keys(td3_t *t);
+void td3_gd32_adc_init(uint16_t *ring);
+void td3_gd32_adc_read(const uint16_t *ring, uint16_t out[3]);
 
 #endif

@@ -14,6 +14,7 @@ int memcmp(const void *a, const void *b, size_t n) {
 
 static td3_t g_td3;
 static td3_io_t g_io;
+static uint16_t g_adc_ring[24];
 
 static void io_cv(void *ctx, uint16_t cv) { (void)ctx; td3_gd32_cv(cv); }
 static void io_led(void *ctx, uint32_t bits) { (void)ctx; td3_gd32_led(bits); }
@@ -39,13 +40,15 @@ void td3_firmware_main(void)
         };
         td3_gd32_ee_write(NULL, TD3_SETTINGS_ADDR, def, TD3_SETTINGS_BYTES);
     }
-    /* Bring-up defaults until the ADC scan/DMA block is enabled in a later HAL slice. */
-    td3_set_adc(&g_td3, 0, 1527);
-    td3_set_adc(&g_td3, 1, 0x400);
-    td3_set_adc(&g_td3, 2, 0x200);
+    td3_gd32_adc_init(g_adc_ring);
 
     for (;;) {
         td3_gd32_scan_keys(&g_td3);
+        uint16_t adc[3];
+        td3_gd32_adc_read(g_adc_ring, adc);
+        td3_set_adc(&g_td3, 0, adc[0]);
+        td3_set_adc(&g_td3, 1, adc[1]);
+        td3_set_adc(&g_td3, 2, adc[2]);
         td3_run_cycles(&g_td3, 84000u);
     }
 }
