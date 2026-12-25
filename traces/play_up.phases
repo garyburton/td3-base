@@ -1,0 +1,6 @@
+scan_phase_cycles 352800
+timer14_phase_cycles 0
+group_adc 0xa00
+run_units 2600
+scenario play_up
+eeprom_out eeprom_up.bin

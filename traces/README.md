@@ -23,17 +23,33 @@ pattern's LED) and are masked out by `tools/trace_diff.mjs`; all other bits must
 |---|---|
 | `panel_pitch.json` | PATTERN WRITE panel script: PITCH MODE note entry, DOWN/UP octave modifiers, TIME MODE, WRITE/NEXT, ACCENT/UP/DOWN, FUNCTION, ACCENT/SLIDE section |
 | `play_pattern.json` | PATTERN PLAY: START/STOP held 250 units, then 1400 units of playback: CV/gate/accent/slide/LED edges and MIDI OUT bytes |
+| `play_long.json` | PATTERN PLAY block 0 (16 steps straight, 2 bars): notes, ties, rests, slides + descending glide, accented note, pattern wrap, 6150 units |
+| `play_up.json` | PATTERN PLAY block 16 (16 steps straight, 13 notes): accents, slides + descending and **ascending** glide, 2600 units |
+| `play_long.phases`, `play_up.phases` | trace config for the runner: scan-tick/TIMER14 phase hints plus group_adc/run_units/scenario/eeprom_out |
 | `boot_eeprom.bin/.json` | EEPROM contents after blank-EEPROM boot (defaults + 64 patterns) |
-| `eeprom_panel.bin`, `eeprom_play.bin` | EEPROM after each scenario |
+| `eeprom_panel.bin`, `eeprom_play.bin`, `eeprom_long.bin`, `eeprom_up.bin` | EEPROM after each scenario |
 
-`play_pattern.json` is an **event trace**: `press_events` cover the 250-unit key hold,
-`run_events` the 1400 units after release (offset by `press_units` when merged). The differ
-compares one merged timeline: event order and values must match exactly; timestamps may differ
-by `time_tolerance` units (LED edges by `led_time_tolerance`). This absorbs the stock key-scan /
+Event traces (`play_pattern`, `play_long`, `play_up`): `press_events` cover the 250-unit key
+hold, `run_events` the units after release (offset by `press_units` when merged). The differ
+compares one merged timeline: event order and values must match exactly (plus `cv_value_tolerance`
+if non-zero; 0 on the extended traces, where glide samples are bit-exact), timestamps within
+`time_tolerance` units (`led_time_tolerance` for LED edges). LED events whose masked value did
+not change (pure flashing-bit toggles) are ignored. This absorbs the stock key-scan /
 display-refresh tick phase without weakening the sequence or values.
+
+The `.phases` files carry `scan_phase_cycles` (within-bin hint, calibrated so the first glide
+sample tick count matches stock) and `timer14_phase_cycles` (0: 84,000 = 5 × 16,800) so the port's
+5 ms scan tick and 100 µs glide tick line up with the trace reference point.
 
 ## Re-recording
 
 ```sh
-cd /workspace/td3-re/emu && node record_golden.mjs /workspace/td3-base/traces
+cd /workspace/td3-re/emu
+node record_golden.mjs /workspace/td3-base/traces   # panel_pitch + play_pattern + EEPROMs
+node record_long.mjs /workspace/td3-base/traces     # play_long (block 0)
+node record_up.mjs /workspace/td3-base/traces       # play_up (block 16)
 ```
+After recording an event trace with glide segments, verify the within-bin `scan_phase_cycles`
+hint (recorder defaults to bin+0.17 units; the calibrated values are 8.17 for `play_long` and
+4.20 for `play_up`) by checking that the first glide CV sample's tick count matches stock; then
+update the hint in both `.json` and `.phases`.

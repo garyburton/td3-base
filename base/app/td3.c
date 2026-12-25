@@ -72,6 +72,51 @@ static void publish_accent(td3_t *t)
 {
     if (t->io.accent) t->io.accent(t->io.ctx, t->accent);
 }
+static void publish_slide(td3_t *t)
+{
+    if (t->io.slide) t->io.slide(t->io.ctx, t->slide);
+}
+
+static const union { uint32_t u; float f; } TD3_GLIDE_A = { 0x3f7ee50fu };
+
+/* FUN_0800767c: set pitch CV. Without slide_state: immediate CV and PA3 low.
+ * With slide_state set (slide-time setting 0): start a TIMER14 glide towards the target. */
+static void cv_set_note(td3_t *t, int pitch)
+{
+    uint16_t target = td3_note_to_cv(pitch);
+    if (!t->seq.slide_state) {
+        t->seq.glide_active = 0;
+        if (t->slide) { t->slide = 0; publish_slide(t); }
+        publish_cv(t, target);
+        return;
+    }
+    float cur = (float)t->cv;
+    float tgt = (float)target;
+    t->seq.g_cur = cur;
+    t->seq.g_tgt = tgt;
+    if (cur == tgt) { t->seq.glide_active = 0; return; }
+    t->seq.glide_dir = (tgt > cur) ? 1 : 0;
+    t->seq.glide_active = 1;
+}
+
+/* TIMER14 ISR (FUN_08008c2c): cur = a*cur + (1-a)*target; snap when crossed */
+static void seq_t14_tick(td3_t *t)
+{
+    if (!t->seq.glide_active) return;
+    float a = TD3_GLIDE_A.f;
+    float cur = t->seq.g_cur, tgt = t->seq.g_tgt;
+    float p1 = a * cur;
+    float b = 1.0f - a;
+    float p2 = b * tgt;
+    float nv = p1 + p2;
+    if (t->seq.glide_dir == 0) {
+        if (!(nv > tgt)) { nv = tgt; t->seq.glide_active = 0; }
+    } else {
+        if (!(tgt > nv)) { nv = tgt; t->seq.glide_active = 0; }
+    }
+    t->seq.g_cur = nv;
+    publish_cv(t, (uint16_t)(uint32_t)nv);
+}
 
 static void midi_send(td3_t *t, uint8_t b)
 {
@@ -200,7 +245,7 @@ static void seq_step_player(td3_t *t)
         if (kind == 2) {
             uint32_t ni = t->seq.note_idx % 16u;
             int pitch = (int)(t->pat[1 + ni] & 0x7f) + (int)t->seq.transpose;
-            publish_cv(t, td3_note_to_cv(pitch));
+            cv_set_note(t, pitch);
             uint8_t acc = t->pat[0x11 + ni] != 0;
             t->accent = acc ? 1 : 0;
             publish_accent(t);
@@ -292,7 +337,7 @@ static void seq_start(td3_t *t)
         t->seq.note_idx = 0;
     } else {
         int pitch = first + (int)t->seq.transpose;
-        publish_cv(t, td3_note_to_cv(pitch));
+        cv_set_note(t, pitch);              /* uses slide_state from before this note */
         uint8_t acc = t->pat[0x11] != 0;
         t->accent = acc ? 1 : 0;
         publish_accent(t);
@@ -326,6 +371,7 @@ static void seq_stop(td3_t *t)
     if (t->seq.note_active) seq_note_off(t);
     t->seq.slide_pending = 0;
     t->seq.slide_state = 0;
+    t->seq.glide_active = 0;
     t->seq.clock_pending = 0;
     publish_led(t);
 }
@@ -348,6 +394,7 @@ void td3_init(td3_t *t, const td3_io_t *io, const uint8_t *eeprom, size_t eeprom
     seq_set_tempo(t);
     t->next_scan = TD3_SCAN_CYCLES;
     t->seq.next_tick13 = 0;
+    t->seq.next_tick14 = TD3_T14_CYCLES;
     t->cv = TD3_CV_IDLE;
     if (t->io.cv) t->io.cv(t->io.ctx, t->cv);
     publish_led(t);
@@ -505,39 +552,39 @@ void td3_key_raw(td3_t *t, uint8_t id, uint8_t down)
         t->key_down[id] = 1;
         t->key_t0[id] = t->now;
         t->key_fired[id] = 0;
-        if (!is_delayed_key(id)) ui_press(t, id);
+        /* the 5 ms scan tick dispatches actions (stock key state machine) */
     } else {
         if (!t->key_down[id]) return;
         t->key_down[id] = 0;
+        t->key_state[id] = 0;
+        t->key_cd[id] = 0;
     }
 }
 
-/* earliest pending delayed-command deadline, or 0 */
-static uint64_t next_cmd_deadline(const td3_t *t)
+/* 5 ms scan tick key state machine (FUN_08005c08 / FUN_08004fd8):
+ * first tick after press -> state 2; next tick -> state 4 (immediate keys act, delayed
+ * keys arm countdown 14); each further tick decrements the countdown and the command
+ * fires when it reaches 0 (total press -> fire = 15 scan ticks + phase, i.e. ~75 ms). */
+static void key_scan(td3_t *t)
 {
-    static const uint8_t delayed[] = { TD3_KEY_CLEAR, TD3_KEY_START_STOP,
-                                       TD3_KEY_BACK, TD3_KEY_WRITE_NEXT };
-    uint64_t best = 0;
-    for (unsigned i = 0; i < sizeof delayed / sizeof delayed[0]; i++) {
-        uint8_t id = delayed[i];
-        if (t->key_down[id] && !t->key_fired[id]) {
-            uint64_t d = t->key_t0[id] + TD3_HOLD_CYCLES;
-            if (!best || d < best) best = d;
-        }
-    }
-    return best;
-}
-
-static void check_delayed(td3_t *t)
-{
-    static const uint8_t delayed[] = { TD3_KEY_CLEAR, TD3_KEY_START_STOP,
-                                       TD3_KEY_BACK, TD3_KEY_WRITE_NEXT };
-    for (unsigned i = 0; i < sizeof delayed / sizeof delayed[0]; i++) {
-        uint8_t id = delayed[i];
-        if (t->key_down[id] && !t->key_fired[id] &&
-            t->now >= t->key_t0[id] + TD3_HOLD_CYCLES) {
-            t->key_fired[id] = 1;
-            ui_command(t, id);
+    for (uint8_t id = 0; id < TD3_KEY_COUNT; id++) {
+        if (!t->key_down[id]) { t->key_state[id] = 0; t->key_cd[id] = 0; continue; }
+        if (t->key_state[id] == 0) {
+            t->key_state[id] = 2;
+        } else if (t->key_state[id] == 2) {
+            t->key_state[id] = 4;
+            if (is_delayed_key(id)) {
+                t->key_cd[id] = 14;
+            } else if (!t->key_fired[id]) {
+                t->key_fired[id] = 1;
+                ui_press(t, id);
+            }
+        } else if (is_delayed_key(id) && !t->key_fired[id]) {
+            if (t->key_cd[id] > 0) t->key_cd[id]--;
+            if (t->key_cd[id] == 0) {
+                t->key_fired[id] = 1;
+                ui_command(t, id);
+            }
         }
     }
 }
@@ -548,6 +595,7 @@ void td3_run_cycles(td3_t *t, uint64_t cycles)
     for (;;) {
         if (t->next_scan && t->next_scan <= t->now) {
             t->next_scan += TD3_SCAN_CYCLES;
+            key_scan(t);
             seq_legato_complete(t);
             drain_clock(t);
             continue;
@@ -558,14 +606,17 @@ void td3_run_cycles(td3_t *t, uint64_t cycles)
             drain_clock(t);
             continue;
         }
-        check_delayed(t);
+        if (t->seq.next_tick14 && t->seq.next_tick14 <= t->now) {
+            t->seq.next_tick14 += TD3_T14_CYCLES;
+            seq_t14_tick(t);
+            continue;
+        }
         if (t->now >= end) break;
 
         uint64_t next = end;
         if (t->next_scan && t->next_scan < next) next = t->next_scan;
         if (t->seq.next_tick13 && t->seq.next_tick13 < next) next = t->seq.next_tick13;
-        uint64_t cmd = next_cmd_deadline(t);
-        if (cmd && cmd < next) next = cmd;
+        if (t->seq.next_tick14 && t->seq.next_tick14 < next) next = t->seq.next_tick14;
         t->now = next;
     }
 }

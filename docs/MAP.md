@@ -3,15 +3,17 @@
 Every item gets a base module + function name and a parity scenario before it is considered done.
 Addresses are from the official 1.3.7 application image at `0x08002800` (see `td3-re/ghidra_out/`).
 
-**Progress:** slices 1–2 pass `tools/parity.sh` on the host build.
+**Progress:** slices 1–3 pass `tools/parity.sh` on the host build.
 - slice 1 (panel): knobs, pitch/CV, PITCH/TIME/FUNCTION, octave modifiers, section A/B, LED
   compose, 75 ms command timer — `traces/panel_pitch.json`.
 - slice 2 (sequencer/MIDI out): TIMER13 24 ppqn tick wheel (CAR=(6000000/BPM+12)/24, PSC=0x68f),
   start/stop, step player, half-step gate/MIDI note-off, legato/slide path, rests/ties, MIDI
-  FA/F8/note on/off, START LED — `traces/play_pattern.json` (60 events, ≤5 unit timing delta).
-Golden traces mask one flashing LED bit (`0x400000`, selected-pattern LED follows the beat);
-playback event timestamps allow `time_tolerance` 8 and `led_time_tolerance` 64 units because the
-stock key-scan/display tick phase depends on boot state.
+  FA/F8/note on/off, START LED — `traces/play_pattern.json`.
+- slice 3 (extended playback): 5 ms scan-tick key state machine (press tick → state 2, next tick
+  → state 4, delayed commands arm countdown 14 which decrements to 0 → fire; immediate keys act
+  at state 4), TIMER14 glide (PSC 0 / CAR 0x419F = 16,800 cycles), accents, ties, rests, slides,
+  pattern wrap — `traces/play_long.json` (block 0, 2 bars) and `traces/play_up.json` (block 16,
+  ascending glide): 530/530 and 478/478 CV samples bit-exact, all events ≤1 unit off.
 
 Sequencer struct (stock `0x20000418`): +0x08 step, +0x0c half toggle, +0x10 active, +0x14 note
 cursor, +0x18/+0x1c TIMER13 CAR/PSC, +0x20/+0x24 blink counter/limit, +0x28 slide state,
@@ -22,8 +24,31 @@ completion on the 5 ms scan tick; `FUN_080066F8` sends FA+F8; `FUN_08006664` sen
 ISR `FUN_08008BC0`, step `FUN_08008004`, half-step `FUN_08007CA4`, step wrap `FUN_08007CE4`,
 sub-wrap `FUN_08007FE4`, sub-tick limits `FUN_08008294`. GROUP knob → EEPROM pattern block:
 <0x300→48, <0x700→32, <0xb00→16, else→0 (bank of 16).
-Pattern end (`FUN_080080CC`: pattern/track chaining) is currently a reset in the port — needs the
-track/pattern-chain slice before a whole-bar-loop trace can pass.
+
+Glide (CV portamento): `FUN_0800767C` takes the new CV target. If slide_state (+0x28) is clear:
+PA3 low (GPIOA BC 8), glide off, CV written immediately. If set and slide-time setting
+`*0x2000056C == 0`: state block `0x20000F6C` = { +0x00 coeff a (0.99568266f = 0x3F7EE50F, written
+once at boot by 0x080082C4/0x08008350), +0x04 cur float, +0x08 target float, +0x0C active,
++0x10 dir }; cur=float(current CV), target=float(target CV); equal → no glide; dir = target>cur
+? 1 : 0; active=1. TIMER14 ISR `FUN_08008C2C` (100 µs, 5 ticks per 0.5 ms trace unit):
+`new = a*cur + (1-a)*target` in float32; dir 0 keeps while `new > target`, dir 1 keeps while
+`target > new`; otherwise snap to target and clear active; CV = trunc(new). If `*0x2000056C != 0`
+(instant slide mode): PA3 high (GPIOA BOP 8) and CV jumps. PA3 is never raised by glide mode.
+
+Pattern end `FUN_080080CC` (patched slice 3 for the default PATTERN PLAY loop): reads track byte
+`*(byte*)0x20000418` (position); when NOT (mode state *0x200003D4 == 0 and *0x20000384 == 0)
+transpose = *0x200003CC; advances 0x20000BE4+4 if < +0xC else `FUN_080077D0` (with default
+`*0x20000BF8 == 0` resets current to start); resets step (+0x08 dword) and note cursor
+(+0x14 dword), then `FUN_08003920` computes EEPROM address = (be4+4 + groupIdx*16 +
+byte(be4+0x10)*8)*0x40 and reloads the 0x38-byte working buffer if changed. For PATTERN PLAY
+with default settings this is a same-pattern loop with step/noteIdx reset (port implements that
+reset). Track-mode chaining and pattern advance/selection in TRACK PLAY/WRITE are still to port.
+
+Trace method notes: golden traces from a mid-run snapshot carry the stock's tick phases.
+`play_long.phases` / `play_up.phases` supply the port's scan-tick and TIMER14 phase alignment
+(`scan_phase_cycles` is a within-bin hint, calibrated so glide samples match; `timer14_phase_cycles`
+is 0 because 84,000 = 5×16,800 cycles). LED events whose masked value did not change (pure
+pattern-LED blink) are dropped by the differ; CV tolerance is 0 on both extended traces.
 
 ## Boot / clock / core
 

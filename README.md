@@ -5,16 +5,21 @@ official 1.3.7 image) with **1:1 functional parity**, intended as the TD-3 equiv
 `fm1-base`: a reusable base layer that custom firmwares build on (as a git submodule) and that
 also compiles for the browser (WASM + AudioWorklet), like the fm1 web emulator.
 
-Status: **slices 1–2 done (host, parity)** — the C port reproduces both golden traces recorded
+Status: **slices 1–3 done (host, parity)** — the C port reproduces all golden traces recorded
 from the stock 1.3.7 firmware via `tools/parity.sh`:
 - `panel_pitch`: knob decoders, key→note mapping, pitch CV formula, PITCH/TIME/FUNCTION modes,
-  octave modifiers, section A/B, 75 ms command timer, LED composition (15/15 checkpoints).
+  octave modifiers, section A/B, LED composition (15/15 checkpoints).
 - `play_pattern`: sequencer playback — TIMER13 24 ppqn tick wheel, START/STOP, step player,
   half-step gate/MIDI note-off, legato/slide path, rests/ties, MIDI OUT (FA/F8/note on/off),
   START LED — 60/60 events, max timestamp delta 5 units (2.5 ms).
+- `play_long` + `play_up`: extended playback (two bars / pattern wrap on block 0; block 16 with
+  13 notes) covering accents, ties, rests, slides with **TIMER14 glide ramps in both directions**,
+  and the transpose/pattern-end path. Key timing now uses the stock 5 ms scan-tick state machine
+  (state 2 → state 4 → countdown 14 → fire, ~75 ms + scan phase). CV samples are **bit-exact**
+  (530/530 and 478/478), all events ≤1 unit (0.5 ms) off.
 
-Next slices: extended playback trace (whole pattern loop, accents, track modes), pattern
-storage/clear/edit commands, then device HAL (GD32 + web WASM/AudioWorklet).
+Next slices: pattern storage/edit commands and EEPROM write-back, track modes + pattern/track
+chaining (`FUN_080080CC` track branch), MIDI IN/sync, then device HAL (GD32 + web WASM/AudioWorklet).
 
 ## Layout (planned, mirroring fm1-base)
 

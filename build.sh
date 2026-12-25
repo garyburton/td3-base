@@ -5,7 +5,7 @@
 set -eu
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 CC="${CC:-cc}"
-CFLAGS="${CFLAGS:--std=c11 -O2 -Wall -Wextra}"
+CFLAGS="${CFLAGS:--std=c11 -O2 -Wall -Wextra -ffp-contract=off}"
 mkdir -p "$ROOT/build"
 
 case "${1:---host}" in
@@ -18,7 +18,11 @@ case "${1:---host}" in
       "$ROOT/base/app/knobs.c" "$ROOT/base/app/pitch.c" "$ROOT/base/app/td3.c" \
       "$ROOT/tests/sha256.c" "$ROOT/tests/play_pattern.c" \
       -o "$ROOT/build/play_pattern"
-    echo "built $ROOT/build/panel_pitch $ROOT/build/play_pattern"
+    $CC $CFLAGS -I"$ROOT/base/include" -I"$ROOT/tests" \
+      "$ROOT/base/app/knobs.c" "$ROOT/base/app/pitch.c" "$ROOT/base/app/td3.c" \
+      "$ROOT/tests/sha256.c" "$ROOT/tests/play_long.c" \
+      -o "$ROOT/build/play_long"
+    echo "built $ROOT/build/panel_pitch $ROOT/build/play_pattern $ROOT/build/play_long"
     ;;
   *)
     echo "usage: build.sh [--host]" >&2

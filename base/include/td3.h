@@ -54,6 +54,9 @@ enum { TD3_SECTION_A = 0, TD3_SECTION_B = 1 };
 /* Main-loop key/scan tick (5 ms): stock 1 ms flag divided through FUN_08008884 */
 #define TD3_SCAN_CYCLES ((uint64_t)TD3_CPU_HZ * 5u / 1000u)
 
+/* TIMER14 glide tick: PSC 0, CAR 0x419F (100 us, 5 ticks per trace unit) */
+#define TD3_T14_CYCLES 16800u
+
 /* 23-bit LED word bits (decoded from the shift register; see MAP.md) */
 #define TD3_LED_POWER0   0x000001u
 #define TD3_LED_POWER1   0x000002u
@@ -99,6 +102,13 @@ typedef struct {
     uint16_t t13_car;       /* TIMER13 CAR (2475 at 101 BPM) */
     uint16_t t13_psc;       /* TIMER13 PSC (1679) */
     uint64_t next_tick13;   /* cycle time of next TIMER13 tick */
+
+    /* TIMER14 glide (0x20000f6c): cur = a*cur + (1-a)*target, a = 0x3f7ee50f */
+    float g_cur;            /* +0x04: current float CV */
+    float g_tgt;            /* +0x08: target float CV */
+    uint8_t glide_active;   /* +0x0c */
+    uint8_t glide_dir;      /* +0x10: 1 ascending, 0 descending */
+    uint64_t next_tick14;   /* next glide tick */
 } td3_seq_t;
 
 typedef struct td3 {
@@ -123,6 +133,8 @@ typedef struct td3 {
     uint8_t key_down[TD3_KEY_COUNT];
     uint64_t key_t0[TD3_KEY_COUNT];
     uint8_t key_fired[TD3_KEY_COUNT];
+    uint8_t key_state[TD3_KEY_COUNT]; /* 0 idle, 2 pressed, 4 held/consumed */
+    uint8_t key_cd[TD3_KEY_COUNT];    /* delayed command countdown */
 
     td3_seq_t seq;
 

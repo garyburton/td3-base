@@ -8,4 +8,10 @@ status=0
 node "$ROOT/tools/trace_diff.mjs" "$ROOT/traces/panel_pitch.json" "$ROOT/build/panel_pitch.json" || status=1
 "$ROOT/build/play_pattern" "$ROOT/traces/boot_eeprom.bin" "$ROOT/build/play_pattern.json"
 node "$ROOT/tools/trace_diff.mjs" "$ROOT/traces/play_pattern.json" "$ROOT/build/play_pattern.json" || status=1
+for name in play_long play_up; do
+  if [ -f "$ROOT/traces/$name.json" ]; then
+    "$ROOT/build/play_long" "$ROOT/traces/boot_eeprom.bin" "$ROOT/build/$name.json" "$ROOT/traces/$name.phases"
+    node "$ROOT/tools/trace_diff.mjs" "$ROOT/traces/$name.json" "$ROOT/build/$name.json" || status=1
+  fi
+done
 exit $status

@@ -56,12 +56,16 @@ function walk(x, y, path, key) {
 const isEventTrace = Array.isArray(a.press_events) || Array.isArray(a.run_events);
 const timeTol = a.time_tolerance != null ? Number(a.time_tolerance) : 0;
 const ledTol = a.led_time_tolerance != null ? Number(a.led_time_tolerance) : timeTol;
+const cvTol = a.cv_value_tolerance != null ? Number(a.cv_value_tolerance) : 0;
 
-function evBody(e) {
+function evFields(e) {
   const o = {};
   for (const k of Object.keys(e).sort()) if (k !== 'u') o[k] = k === 'led' ? maskLed(e[k]) : e[k];
-  return JSON.stringify(o);
+  return o;
 }
+function evBody(e) { return JSON.stringify(evFields(e)); }
+// Note pitches are 255 counts apart, so a 128-count tolerance cannot hide a semitone error;
+// it only absorbs sub-tick glide samples (TIMER14 100 us phase inside a 0.5 ms trace unit).
 
 function cmpEventStream(name, exp, act) {
   exp = Array.isArray(exp) ? exp : [];
@@ -79,7 +83,19 @@ function cmpEventStream(name, exp, act) {
     let shownTime = 0;
     for (let i = 0; i < n && !cap(); i++) {
       const be = evBody(es[i]), ba = evBody(as[i]);
-      if (be !== ba) diffs.push(`${name}.${kind}[${i}]: expected ${be} != actual ${ba}`);
+      if (be !== ba) {
+        let ok = false;
+        if (cvTol > 0) {
+          const fe = evFields(es[i]), fa = evFields(as[i]);
+          const ke = Object.keys(fe);
+          if (ke.length === 1 && ke[0] === 'cv' && typeof fa.cv === 'string') {
+            const ve = parseInt(fe.cv, 16), va = parseInt(fa.cv, 16);
+            if (Number.isFinite(ve) && Number.isFinite(va) &&
+                Math.abs(ve - va) <= cvTol) ok = true;
+          }
+        }
+        if (!ok) diffs.push(`${name}.${kind}[${i}]: expected ${be} != actual ${ba}`);
+      }
       if (typeof es[i].u === 'number' && typeof as[i].u === 'number') {
         const du = Math.abs(es[i].u - as[i].u);
         if (du > tol && shownTime < 12) {
@@ -105,7 +121,21 @@ if (isEventTrace) {
     const run = (t.run_events || []).map((e) => ({ ...e, u: Number(e.u) + pu }));
     return press.concat(run).sort((x, y) => (x.u || 0) - (y.u || 0));
   };
-  cmpEventStream('$.events', merge(a), merge(b));
+  // Drop LED events whose masked value did not change (pure flashing-bit toggles).
+  const normalizeLed = (arr, t) => {
+    let prev = t.initial && t.initial.led != null ? maskLed(t.initial.led) : null;
+    const out = [];
+    for (const e of arr) {
+      if ('led' in e) {
+        const v = maskLed(e.led);
+        if (prev !== null && v === prev) continue;
+        prev = v;
+        out.push({ ...e, led: v });
+      } else out.push(e);
+    }
+    return out;
+  };
+  cmpEventStream('$.events', normalizeLed(merge(a), a), normalizeLed(merge(b), b));
 } else {
   walk(a, b, '$');
 }

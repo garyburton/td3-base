@@ -1,0 +1,6 @@
+scan_phase_cycles 686280
+timer14_phase_cycles 0
+group_adc 0xc00
+run_units 6150
+scenario play_long
+eeprom_out eeprom_long.bin
