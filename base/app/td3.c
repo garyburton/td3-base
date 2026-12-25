@@ -115,7 +115,7 @@ static void publish_led(td3_t *t)
             if (t->pat[0x11 + t->note_index]) w |= TD3_LED_ACCENT;
             if (t->pat[0x21 + t->note_index]) w |= TD3_LED_SLIDE;
         }
-    } else if (t->key_down[TD3_KEY_FUNCTION] && !t->fn_suppress) {
+    } else if (t->key_down[TD3_KEY_FUNCTION] && !t->fn_suppress && t->mode == TD3_MODE_PATTERN_WRITE) {
         /* FUNCTION page: all mode/section indicators lit (stock LED word 0x1db) plus
          * the selected pattern's key LED */
         w = TD3_LED_POWER0 | TD3_LED_POWER1 | TD3_LED_NORMAL | TD3_LED_PITCH |
@@ -486,8 +486,7 @@ static int settings_handle_key(td3_t *t, uint8_t id)
         return 1;
     }
     if (id == 10u && t->key_down[TD3_KEY_FUNCTION]) {
-        settings_close(t);
-        return 1;
+        return 1; /* combo closes later on the next delayed command */
     }
     if (id == TD3_KEY_FUNCTION) return 1; /* FUNCTION held for the CH close combo */
     settings_close(t);
@@ -2026,6 +2025,7 @@ static void key_scan(td3_t *t)
                        id == 11 || id == 13 || id == 15 || id == 16) {
                 seed_blink(t); /* white keys in edit/settings pages seed slot LED phase */
             }
+            if (t->settings_ui && id == TD3_KEY_START_STOP) settings_close(t);
             /* BACK + WRITE/NEXT enter the sync page immediately on scan detection,
              * bypassing the delayed-command hold timer. */
             if ((id == TD3_KEY_BACK && t->key_down[TD3_KEY_WRITE_NEXT] && !t->key_fired[TD3_KEY_WRITE_NEXT]) ||
