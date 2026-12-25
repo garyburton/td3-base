@@ -149,8 +149,11 @@ typedef struct {
 
 typedef struct td3 {
     td3_io_t io;
-    uint8_t *eeprom;        /* stock EEPROM image (flat; pattern blocks at block*0x40); saves write here */
+    uint8_t *eeprom;        /* flat EEPROM image (host/parity); pattern blocks at block*0x40 */
     size_t eeprom_len;
+    void *ee_ctx;           /* optional device EEPROM backend (I2C); overrides flat buffer */
+    void (*ee_read)(void *ctx, uint32_t addr, uint8_t *dst, uint32_t len);
+    void (*ee_write)(void *ctx, uint32_t addr, const uint8_t *src, uint32_t len);
 
     uint32_t adc[3];        /* raw ADC averages: 0 TEMPO, 1 GROUP, 2 MODE */
     uint8_t mode;           /* TD3_MODE_* */
@@ -280,6 +283,9 @@ uint16_t td3_note_to_cv(int note);
 
 /* td3.c */
 void td3_init(td3_t *t, const td3_io_t *io, uint8_t *eeprom, size_t eeprom_len);
+void td3_set_eeprom_io(td3_t *t, void *ctx,
+                       void (*read)(void *, uint32_t, uint8_t *, uint32_t),
+                       void (*write)(void *, uint32_t, const uint8_t *, uint32_t));
 void td3_set_adc(td3_t *t, uint8_t ch, uint32_t value);
 void td3_key_raw(td3_t *t, uint8_t id, uint8_t down); /* debounced matrix event */
 void td3_midi_rx(td3_t *t, const uint8_t *bytes, uint32_t n); /* DIN MIDI IN bytes */

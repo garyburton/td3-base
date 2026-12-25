@@ -295,13 +295,24 @@ static void sanitize_pattern(uint8_t *p)
     }
 }
 
+static void ee_read_bytes(td3_t *t, uint32_t off, uint8_t *dst, uint32_t n)
+{
+    if (t->ee_read) { t->ee_read(t->ee_ctx, off, dst, n); return; }
+    if (t->eeprom && off < t->eeprom_len) {
+        uint32_t avail = (uint32_t)(t->eeprom_len - off);
+        if (n > avail) n = avail;
+        memcpy(dst, t->eeprom + off, n);
+    }
+}
+static void ee_write_bytes(td3_t *t, uint32_t addr, const uint8_t *src, uint32_t n);
+
 static void load_pattern_block(td3_t *t, uint32_t block)
 {
     if ((uint16_t)block == t->pat_addr) return; /* FUN_08003920 only reloads on address change */
     memset(t->pat, 0, sizeof t->pat);
     uint32_t off = block * 0x40u;
-    if (t->eeprom && t->eeprom_len >= off + TD3_PATTERN_BYTES)
-        memcpy(t->pat, t->eeprom + off, TD3_PATTERN_BYTES);
+    if (t->ee_read || (t->eeprom && t->eeprom_len >= off + TD3_PATTERN_BYTES))
+        ee_read_bytes(t, off, t->pat, TD3_PATTERN_BYTES);
     sanitize_pattern(t->pat);
     t->pat_addr = (uint16_t)block;
 }
@@ -316,10 +327,10 @@ static void load_track(td3_t *t)
 {
     memset(t->track, 0xff, sizeof t->track);
     uint32_t base = track_eeprom_base(t);
-    if (t->eeprom && t->eeprom_len > base) {
-        uint32_t n = t->eeprom_len - base;
+    if (t->ee_read || (t->eeprom && t->eeprom_len > base)) {
+        uint32_t n = (t->ee_read ? 0x10000u : (uint32_t)(t->eeprom_len - base));
         if (n > TD3_TRACK_BYTES) n = TD3_TRACK_BYTES;
-        memcpy(t->track, t->eeprom + base, n);
+        ee_read_bytes(t, base, t->track, n);
     }
     if (t->track[0xfa] > 0xfa) t->track[0xfa] = 0xfa;
     for (uint32_t i = 0; i < t->track[0xfa]; i++)
@@ -369,6 +380,7 @@ static void reload_pattern_current(td3_t *t)
 
 static void ee_write_bytes(td3_t *t, uint32_t addr, const uint8_t *src, uint32_t n)
 {
+    if (t->ee_write) { t->ee_write(t->ee_ctx, addr, src, n); return; }
     if (!t->eeprom) return;
     for (uint32_t i = 0; i < n; i++)
         if (addr + i < t->eeprom_len) t->eeprom[addr + i] = src[i];
@@ -380,9 +392,11 @@ static void settings_load(td3_t *t)
     static const uint8_t def[TD3_SETTINGS_BYTES] = {
         0xa5, 0x00, 0x00, 0x0c, 0x02, 0x02, 0xff, 0x00, 0x01, 0x60, 0x02, 0x00
     };
-    if (t->eeprom && t->eeprom_len >= TD3_SETTINGS_ADDR + TD3_SETTINGS_BYTES &&
-        t->eeprom[TD3_SETTINGS_ADDR] == 0xa5)
-        memcpy(t->settings, t->eeprom + TD3_SETTINGS_ADDR, TD3_SETTINGS_BYTES);
+    uint8_t magic = 0;
+    if (t->ee_read || (t->eeprom && t->eeprom_len >= TD3_SETTINGS_ADDR + TD3_SETTINGS_BYTES))
+        ee_read_bytes(t, TD3_SETTINGS_ADDR, &magic, 1);
+    if (magic == 0xa5)
+        ee_read_bytes(t, TD3_SETTINGS_ADDR, t->settings, TD3_SETTINGS_BYTES);
     else
         memcpy(t->settings, def, TD3_SETTINGS_BYTES);
     uint8_t *s = t->settings;
@@ -402,7 +416,7 @@ static void settings_write(td3_t *t, uint8_t off, uint8_t val)
 {
     if (t->settings[off] == val) return;
     t->settings[off] = val;
-    if (t->eeprom && t->eeprom_len >= TD3_SETTINGS_ADDR + TD3_SETTINGS_BYTES)
+    if (t->ee_write || (t->eeprom && t->eeprom_len >= TD3_SETTINGS_ADDR + TD3_SETTINGS_BYTES))
         ee_write_bytes(t, TD3_SETTINGS_ADDR + off, &val, 1);
 }
 
@@ -529,8 +543,8 @@ static int settings_handle_key(td3_t *t, uint8_t id)
 static void save_pattern(td3_t *t)
 {
     uint32_t off = pattern_block(t) * 0x40u;
-    if (t->eeprom && t->eeprom_len >= off + TD3_PATTERN_BYTES)
-        memcpy(t->eeprom + off, t->pat, TD3_PATTERN_BYTES);
+    if (t->ee_write || (t->eeprom && t->eeprom_len >= off + TD3_PATTERN_BYTES))
+        ee_write_bytes(t, off, t->pat, TD3_PATTERN_BYTES);
     t->pattern_dirty = 0;
 }
 
@@ -1356,7 +1370,9 @@ static void usb_send_pattern_reply(td3_t *t, uint8_t section, uint8_t patnum)
     uint32_t block = (uint32_t)section * 16u + (patnum < 8u ? patnum : patnum);
     uint32_t off = block * 0x40u;
     for (uint32_t i = 0; i < 0x38u; i++) {
-        uint8_t v = (t->eeprom && off + i < t->eeprom_len) ? t->eeprom[off + i] : 0;
+        uint8_t v = 0;
+        if (t->ee_read || (t->eeprom && off + i < t->eeprom_len))
+            ee_read_bytes(t, off + i, &v, 1);
         raw[10 + 2 * i] = (uint8_t)(v >> 4);
         raw[11 + 2 * i] = (uint8_t)(v & 0x0fu);
     }
@@ -1417,8 +1433,8 @@ static void usb_handle_sysex(td3_t *t, const uint8_t *raw, uint32_t len)
                 if (pat[0x11 + i] > 1u) pat[0x11 + i] = 0;
                 if (pat[0x21 + i] > 1u) pat[0x21 + i] = 0;
             }
-            if (t->eeprom && off + sizeof pat <= t->eeprom_len)
-                memcpy(t->eeprom + off, pat, sizeof pat);
+            if (t->ee_write || (t->eeprom && off + sizeof pat <= t->eeprom_len))
+                ee_write_bytes(t, off, pat, sizeof pat);
             usb_send_ack(t);
         }
         t->midi_sysex_echo_block = 1;
@@ -1488,6 +1504,14 @@ void td3_usb_midi_rx(td3_t *t, const uint8_t *packets, uint32_t n)
 }
 
 /* --------------------------------------------------------------- lifecycle */
+
+void td3_set_eeprom_io(td3_t *t, void *ctx,
+                       void (*read)(void *, uint32_t, uint8_t *, uint32_t),
+                       void (*write)(void *, uint32_t, const uint8_t *, uint32_t))
+{
+    t->ee_ctx = ctx; t->ee_read = read; t->ee_write = write;
+    t->eeprom = NULL; t->eeprom_len = 0x10000u;
+}
 
 void td3_init(td3_t *t, const td3_io_t *io, uint8_t *eeprom, size_t eeprom_len)
 {
