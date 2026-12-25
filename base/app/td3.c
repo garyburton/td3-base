@@ -801,6 +801,8 @@ static void seq_stop(td3_t *t)
 
 /* ------------------------------------------------------- DIN MIDI IN / sync */
 static void enter_note(td3_t *t, int note);
+static void midi_pitch_edit(td3_t *t, int pitch, uint8_t vel);
+static void midi_pitch_bend(td3_t *t, uint16_t v);
 static void midi_send_echo(td3_t *t, const uint8_t *b, uint32_t n)
 {
     for (uint32_t i = 0; i < n; i++) midi_send(t, b[i]);
@@ -938,14 +940,14 @@ static void midi_live_note_on(td3_t *t, uint8_t midi_note, uint8_t vel)
     int pitch = (int)midi_note - 0x0c;
     t->midi_live_note = midi_note;
     t->midi_live_active = 1;
-    cv_set_note(t, pitch);
+    t->midi_pb_base = td3_note_to_cv(pitch);
+    t->midi_pb_up = 0x1feu;
+    t->midi_pb_down = 0x1feu;
+    midi_pitch_bend(t, t->midi_pb); /* live CV via stock 0x706c/0x70ac path */
     midi_live_gate_on(t, (uint8_t)(vel > 0x60u ? 1u : 0u));
     if (t->ui == TD3_UI_PITCH) {
-        /* In PITCH MODE incoming notes edit the pattern like keyboard entry. */
-        int pn = pitch;
-        if (pn < TD3_NOTE_MIN) pn = TD3_NOTE_MIN;
-        if (pn > TD3_NOTE_MAX) pn = TD3_NOTE_MAX;
-        enter_note(t, pn);
+        /* PITCH MODE MIDI notes edit pattern: >=0x30 stored as 0xb0, vel>0x60 accent. */
+        midi_pitch_edit(t, pitch, vel);
     }
 }
 
@@ -960,6 +962,32 @@ static void midi_live_note_off(td3_t *t, uint8_t midi_note)
     t->midi_gate_free = t->now + TD3_MIDI_NOTE_GAP_CYCLES + 1u;
 }
 
+/* FUN_080070ac: pitch bend -> pitch CV around the latched note base CV. */
+static void midi_pitch_bend(td3_t *t, uint16_t v)
+{
+    t->midi_pb = v;
+    const uint16_t cv_min = td3_note_to_cv(TD3_NOTE_MIN);
+    const uint16_t cv_max = td3_note_to_cv(TD3_CV_NOTE_MAX);
+    if (v > 0x2080u) {
+        uint32_t off = t->midi_pb_up;
+        if (v < 0x3fe1u) off = (uint32_t)(v - 0x2080u) * off / 0x1f60u;
+        uint32_t cv = (uint32_t)t->midi_pb_base + off;
+        if (cv > cv_max) cv = cv_max;
+        t->midi_pb_off = 0x10000u + off;
+        publish_cv(t, (uint16_t)cv);
+    } else if (v >= 0x1f80u) {
+        t->midi_pb_off = 0;
+        publish_cv(t, t->midi_pb_base);
+    } else {
+        uint32_t off = t->midi_pb_down;
+        if (v >= 0x20u) off = off * (0x1f80u - v) / 0x1f60u;
+        t->midi_pb_off = off;
+        uint32_t cv = (t->midi_pb_base > off) ? (uint32_t)t->midi_pb_base - off : 0u;
+        if (cv < cv_min) cv = cv_min;
+        publish_cv(t, (uint16_t)cv);
+    }
+}
+
 static void midi_handle_channel(td3_t *t, const uint8_t *m, uint32_t len)
 {
     (void)len;
@@ -970,6 +998,8 @@ static void midi_handle_channel(td3_t *t, const uint8_t *m, uint32_t len)
         else midi_live_note_on(t, m[1], m[2]);
     } else if (hi == 0x80u) {
         midi_live_note_off(t, m[1]);
+    } else if (hi == 0xe0u) {
+        midi_pitch_bend(t, (uint16_t)(m[1] | ((uint16_t)m[2] << 7)));
     } else if (hi == 0xb0u) {
         if (m[1] == 0x7bu || m[1] == 0x78u) {
             t->midi_gate_pending = 0;
@@ -1080,10 +1110,14 @@ void td3_midi_rx(td3_t *t, const uint8_t *bytes, uint32_t n)
             uint8_t msg[3];
             msg[0] = t->midi_run_status;
             msg[1] = t->midi_data[0];
-            msg[2] = (t->midi_data_need > 1u) ? t->midi_data[1] : 0;
-            uint32_t mlen = 1u + t->midi_data_need;
-            midi_handle_channel(t, msg, mlen);
-            midi_send_echo(t, msg, mlen);
+            if (t->midi_data_need > 1u) {
+                msg[2] = t->midi_data[1];
+                t->midi_echo_d2 = msg[2];
+            } else {
+                msg[2] = t->midi_echo_d2; /* stock buffer retains prior data2 */
+            }
+            midi_handle_channel(t, msg, 1u + t->midi_data_need);
+            midi_send_echo(t, msg, 3); /* DIN echo is always status+d1+d2 */
             t->midi_ndata = 0;
         }
     }
@@ -1290,6 +1324,7 @@ void td3_init(td3_t *t, const td3_io_t *io, uint8_t *eeprom, size_t eeprom_len)
     t->eeprom_len = eeprom_len;
     t->mode = TD3_MODE_TRACK_WRITE;
     t->bpm = 120;
+    t->midi_pb = 0x2000u;
     t->ui = TD3_UI_NORMAL;
     t->section = TD3_SECTION_A;
     t->audition_key = 0xff;
@@ -1373,6 +1408,29 @@ static void enter_note(td3_t *t, int note)
     t->edit_insert = 1;
     t->pattern_dirty = 1;
     publish_cv(t, td3_note_to_cv(note));
+}
+
+/* FUN_08006594 pattern-edit half used by PITCH-mode MIDI notes. */
+static void midi_pitch_edit(td3_t *t, int pitch, uint8_t vel)
+{
+    uint8_t steps = t->pat[0x32];
+    if (steps > 16) steps = 16;
+    uint8_t cur = t->note_index;
+    if (cur >= steps) return;
+    if (t->edit_insert) {
+        for (int u = (int)steps - 1; u > (int)cur; u--)
+            t->pat[1 + u] = t->pat[u];
+    }
+    uint8_t stored = (uint8_t)pitch;
+    if (stored > 0x2fu) stored = 0xb0u;
+    t->pat[1 + cur] = stored;
+    t->pat[0x11 + cur] = (vel > 0x60u) ? 1u : 0u;
+    if (cur == 0) t->pat[0x21] = 0;
+    else t->pat[0x20 + cur] = 0; /* stock clears previous note slide */
+    t->pat[0x21 + cur] = 0;
+    t->note_index = (uint8_t)(cur + 1u);
+    t->edit_insert = 1;
+    t->pattern_dirty = 1;
 }
 
 /* 0 note, 1 tie, 2 rest; also advances the time cursor and exits TIME at the end */

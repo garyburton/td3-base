@@ -118,8 +118,7 @@ slice 5 below.
   4th F8). Port state lives in `td3_t` (`midi_*`, `ext_*`), parser `td3_midi_rx()`, external clock
   helpers after `seq_stop()`; `rx <hex bytes>` script lines drive both recorder and runner.
   Traces: `midi_notes`, `midi_sysex`, `midi_sync`, `midi_key_start` (non-LED events exact,
-  EEPROM byte-exact). Remaining MIDI gaps: USB MIDI device (settings replies/0x77/0x78 patterns),
-  PITCH-mode MIDI note encoding detail, CC/pitch-bend handling, TRIG sync input, MIDI clock rate.
+  EEPROM byte-exact). Remaining MIDI gaps: TRIG sync input.
 
 - slice 8 (USB MIDI class + USB-only SysEx): stock class RX path is a 1024-byte ring at
   `0x20000724` with u32 read/write indices at `0x20000324/0x20000328`; main loop `FUN_08009e1c`
@@ -217,6 +216,24 @@ slice 5 below.
   `0x2000006c..` exist, but no code reference in this image selects them (core+0xfc/+0x104 point
   normal set); selection mechanism unverified.
   Remaining USB: MO variant selection, STALL timing/trace validation, then non-USB slices.
+
+- slice 13 (MIDI gaps: CC/pitch bend, PITCH-mode MIDI, clock rate): DIN byte parser buffer at
+  `0x200004xx` stores `[event nibble/CIN, status, d1, d2]`; channel echo `FUN_08006854` always
+  sends 3 bytes from status/d1/d2, so 1-data messages `C0`/`D0` repeat the previous `d2`
+  (initial 0; updated by any 3-byte channel message). USB path echoes actual 2 bytes. Pitch bend
+  (`E0`): parser stores 14-bit `d1|d2<<7` at `0x200004cc` (+0x0c of struct `0x200004c0`), calls
+  `FUN_080070ac`: base CV at struct+0x24 (set by MIDI note-on), up/down range at +0x2c/+0x30
+  (0x1FE = 2 semitones), center deadband 0x1F80..0x2080, positive offset
+  `(v-0x2080)*up/0x1F60` (full up when v>0x3FE0), negative offset `down*(0x1F80-v)/0x1F60`
+  (full down when v<0x20), clamp CV to note range CVs `td3_note_to_cv(0x0c..0x3c)`. Port adds
+  `midi_echo_d2`, `midi_pb/base/up/down/off`; note-on sets base and ranges then applies current
+  bend. PITCH-mode MIDI note-on (`FUN_08006594`) sets live CV from unclamped MIDI pitch before
+  editing, writes pattern note `0xb0` if internal pitch >=0x30 (playback masks &0x7f), sets
+  accent byte when velocity >0x60, clears previous/current slide, advances cursor; does not
+  re-publish CV from the clamped pattern note. Port `midi_pitch_edit()` implements this. Clock
+  rate probe: source=MIDI + `1A 00..03` all give identical DIN F8 step timing (rate byte
+  does not alter F8 stepping in stock). Traces: `midi_cc` (66 events, incl. bend extremes),
+  `midi_pitch` (68 events, EEPROM exact). Remaining MIDI gap: TRIG sync input.
 
 Trace method notes: golden traces from a mid-run snapshot carry the stock's tick phases.
 `play_long.phases` / `play_up.phases` supply the port's scan-tick and TIMER14 phase alignment

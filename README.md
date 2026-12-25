@@ -5,7 +5,7 @@ official 1.3.7 image) with **1:1 functional parity**, intended as the TD-3 equiv
 `fm1-base`: a reusable base layer that custom firmwares build on (as a git submodule) and that
 also compiles for the browser (WASM + AudioWorklet), like the fm1 web emulator.
 
-Status: **slices 1–12 done (host, parity)** — the C port reproduces all golden traces recorded
+Status: **slices 1–13 done (host, parity)** — the C port reproduces all golden traces recorded
 from the stock 1.3.7 firmware via `tools/parity.sh`:
 - `panel_pitch`: knob decoders, key→note mapping, pitch CV formula, PITCH/TIME/FUNCTION modes,
   octave modifiers, section A/B, LED composition (15/15 checkpoints).
@@ -65,10 +65,16 @@ from the stock 1.3.7 firmware via `tools/parity.sh`:
 - `usb_ctrl`: EP0 class-control transfers — interface-recipient GET_DESCRIPTOR type `0x21`
   returns the 58-byte class blob, non-`0x21` returns the alternate 58-byte blob, GET_INTERFACE
   returns alt state, SET_INTERFACE alt0 accepted; 305/305 events exact (`uctrl` script action).
+- `midi_cc`: DIN two-byte channel echoes pad with retained stale data2 (initial 0, updated by
+  any 3-byte message); CC/pitch-bend/program/aftertouch echo; pitch bend maps 14-bit value to
+  ±0x1FE around the MIDI-note base CV with stock center deadband and min/max CV clamps.
+- `midi_pitch`: PITCH-mode MIDI note entry (notes ≥0x30 stored as `0xb0` sentinel, velocity
+  >0x60 sets accent, live CV uses unclamped MIDI pitch + pitch-bend path), save + playback;
+  EEPROM byte-exact.
 
 Next slices: calibration/service modes, boot/EEPROM init slice, LED display refresh/page timing,
-tap write, TD-3-MO descriptor selection (present in flash/RAM; selection not yet found) +
-invalid-request STALL details, then device HAL (GD32 + web WASM/AudioWorklet).
+tap write, TRIG sync input, TD-3-MO descriptor selection (present in flash/RAM; selection not
+yet found) + invalid-request STALL details, then device HAL (GD32 + web WASM/AudioWorklet).
 
 ## Layout (planned, mirroring fm1-base)
 

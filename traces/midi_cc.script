@@ -1,0 +1,43 @@
+# midi_cc: DIN two-byte messages echo with retained data2; CC/pitch-bend/program/aftertouch
+init 1527 0xe00 0x600
+wait 20
+# initial stale data2 is 0
+rx D0 40
+wait 20
+rx C0 05
+wait 20
+# pitch bend sets retained data2 = 0x40
+rx E0 00 40
+wait 20
+rx D0 41
+wait 20
+# note sets retained data2 = 0x64
+rx 90 3c 64
+wait 20
+rx B0 07 64
+wait 20
+# C0 pad uses retained data2 (0x64); aftertouch sets it to 0x40
+rx C0 05
+wait 20
+rx A0 40 40
+wait 20
+# all-notes-off / all-sound-off / note-off
+rx B0 7b 00
+wait 20
+rx 90 3e 60
+wait 20
+rx B0 78 00
+wait 20
+rx 90 3c 00
+wait 40
+# pitch bend extremes around current note base CV (base C4 0x2fd0)
+rx 90 3c 64
+wait 20
+rx E0 7f 7f
+wait 20
+rx E0 00 00
+wait 20
+rx E0 00 40
+wait 20
+rx 90 3c 00
+wait 20

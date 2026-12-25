@@ -199,6 +199,12 @@ typedef struct td3 {
     uint8_t midi_data[2];
     uint8_t midi_ndata;
     uint8_t midi_data_need;
+    uint8_t midi_echo_d2;             /* stale data byte 2 used when echoing 1-data msgs */
+    uint16_t midi_pb;                 /* pitch bend 14-bit (0x2000 center) */
+    uint16_t midi_pb_base;            /* base CV latched by MIDI note-on */
+    uint16_t midi_pb_up;              /* bend-up range counts (0x1FE = 2 semitones) */
+    uint16_t midi_pb_down;            /* bend-down range counts */
+    uint32_t midi_pb_off;             /* last computed bend offset/marker */
     uint8_t midi_sysex_echo_block;    /* stock 0x20000504: suppress SysEx echo after 0E/75 */
     uint8_t midi_live_note;           /* last MIDI note received */
     uint8_t midi_live_active;         /* live note on, waiting for note-off */

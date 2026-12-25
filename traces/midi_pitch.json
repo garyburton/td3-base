@@ -1,0 +1,298 @@
+{
+ "format": "td3-base golden trace v1",
+ "scenario": "midi_pitch",
+ "description": "Mode/edit-command trace: pattern editing, saving and storage operations",
+ "units_per_ms": 2,
+ "led_flash_mask": "0xffffff",
+ "time_tolerance": 64,
+ "led_time_tolerance": 64,
+ "cv_value_tolerance": 0,
+ "script": "midi_pitch.script",
+ "timer14_period": 16800,
+ "timer14_phase_cycles": 0,
+ "scan_phase_cycles": 0,
+ "unit_cycles": 84000,
+ "initial": {
+  "led": "0x4b",
+  "cv": "0x20cf",
+  "gate": 0,
+  "accent": 0,
+  "slide": 0,
+  "eeprom": "a46f3e02d87f48333b7955ea0f666ced51e492b0481bb79e2816801014c9aa9f"
+ },
+ "events": [
+  {
+   "u": 24,
+   "led": "0x13"
+  },
+  {
+   "u": 120,
+   "cv": "0x2fd0"
+  },
+  {
+   "u": 120,
+   "gate": 1
+  },
+  {
+   "u": 120,
+   "accent": 1
+  },
+  {
+   "u": 120,
+   "midi": "90"
+  },
+  {
+   "u": 120,
+   "midi": "3c"
+  },
+  {
+   "u": 120,
+   "midi": "64"
+  },
+  {
+   "u": 160,
+   "gate": 0
+  },
+  {
+   "u": 160,
+   "accent": 0
+  },
+  {
+   "u": 160,
+   "midi": "80"
+  },
+  {
+   "u": 160,
+   "midi": "3c"
+  },
+  {
+   "u": 160,
+   "midi": "00"
+  },
+  {
+   "u": 190,
+   "cv": "0x33cc"
+  },
+  {
+   "u": 190,
+   "midi": "90"
+  },
+  {
+   "u": 190,
+   "midi": "40"
+  },
+  {
+   "u": 190,
+   "midi": "60"
+  },
+  {
+   "u": 204,
+   "gate": 1
+  },
+  {
+   "u": 230,
+   "gate": 0
+  },
+  {
+   "u": 230,
+   "midi": "80"
+  },
+  {
+   "u": 230,
+   "midi": "40"
+  },
+  {
+   "u": 230,
+   "midi": "00"
+  },
+  {
+   "u": 260,
+   "cv": "0x38c7"
+  },
+  {
+   "u": 260,
+   "midi": "90"
+  },
+  {
+   "u": 260,
+   "midi": "45"
+  },
+  {
+   "u": 260,
+   "midi": "28"
+  },
+  {
+   "u": 274,
+   "gate": 1
+  },
+  {
+   "u": 300,
+   "gate": 0
+  },
+  {
+   "u": 300,
+   "midi": "80"
+  },
+  {
+   "u": 300,
+   "midi": "45"
+  },
+  {
+   "u": 300,
+   "midi": "00"
+  },
+  {
+   "u": 464,
+   "led": "0x4b"
+  },
+  {
+   "u": 694,
+   "cv": "0x2fd0"
+  },
+  {
+   "u": 694,
+   "gate": 1
+  },
+  {
+   "u": 694,
+   "accent": 1
+  },
+  {
+   "u": 694,
+   "midi": "fa"
+  },
+  {
+   "u": 694,
+   "midi": "f8"
+  },
+  {
+   "u": 694,
+   "midi": "90"
+  },
+  {
+   "u": 694,
+   "midi": "3c"
+  },
+  {
+   "u": 694,
+   "midi": "70"
+  },
+  {
+   "u": 694,
+   "midi": "f8"
+  },
+  {
+   "u": 694,
+   "midi": "f8"
+  },
+  {
+   "u": 714,
+   "led": "0x40004f"
+  },
+  {
+   "u": 743,
+   "midi": "f8"
+  },
+  {
+   "u": 793,
+   "midi": "f8"
+  },
+  {
+   "u": 842,
+   "gate": 0
+  },
+  {
+   "u": 842,
+   "midi": "80"
+  },
+  {
+   "u": 842,
+   "midi": "3c"
+  },
+  {
+   "u": 842,
+   "midi": "40"
+  },
+  {
+   "u": 842,
+   "midi": "f8"
+  },
+  {
+   "u": 892,
+   "midi": "f8"
+  },
+  {
+   "u": 941,
+   "midi": "f8"
+  },
+  {
+   "u": 991,
+   "midi": "f8"
+  },
+  {
+   "u": 1040,
+   "gate": 1
+  },
+  {
+   "u": 1040,
+   "accent": 0
+  },
+  {
+   "u": 1040,
+   "midi": "90"
+  },
+  {
+   "u": 1040,
+   "midi": "3c"
+  },
+  {
+   "u": 1040,
+   "midi": "50"
+  },
+  {
+   "u": 1040,
+   "midi": "f8"
+  },
+  {
+   "u": 1090,
+   "midi": "f8"
+  },
+  {
+   "u": 1139,
+   "midi": "f8"
+  },
+  {
+   "u": 1189,
+   "midi": "f8"
+  },
+  {
+   "u": 1238,
+   "gate": 0
+  },
+  {
+   "u": 1238,
+   "midi": "80"
+  },
+  {
+   "u": 1238,
+   "midi": "3c"
+  },
+  {
+   "u": 1238,
+   "midi": "40"
+  },
+  {
+   "u": 1239,
+   "midi": "f8"
+  }
+ ],
+ "final": {
+  "led": "0x40004f",
+  "cv": "0x2fd0",
+  "gate": 0,
+  "accent": 0,
+  "slide": 0,
+  "eeprom": "22b3b0eadba917e0cc6d70e9df0f5a1fe160c395e867fd45d020ecd0787d3f0a"
+ },
+ "eeprom": "eeprom_midi_pitch.bin"
+}

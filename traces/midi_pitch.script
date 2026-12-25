@@ -1,0 +1,22 @@
+# midi_pitch: PITCH-mode MIDI note entry (0xb0 sentinel, velocity accent) and save+play
+init 1527 0x400 0x200
+key 2 60 60
+# MIDI C4 (internal 0x30) vel 100
+rx 90 3c 64
+wait 40
+rx 80 3c 00
+wait 30
+# MIDI E4 (internal 0x34) vel 96
+rx 90 40 60
+wait 40
+rx 80 40 00
+wait 30
+# MIDI A4 (internal 0x39) vel 40
+rx 90 45 28
+wait 40
+rx 80 45 00
+wait 30
+# leave pitch mode, save and play
+key 3 100 100
+key 1 250 60
+wait 400
