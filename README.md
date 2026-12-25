@@ -132,6 +132,8 @@ from the stock 1.3.7 firmware via `tools/parity.sh`:
   words and section-B timing match stock (both unmasked).
 - Section keys when already in that section clear the selected-slot LED; switching sections
   keeps it. `panel_pitch` now passes fully unmasked.
+- RAND (CLEAR+START/STOP in PATTERN WRITE): overwrites the selected pattern with a four-recipe
+  random pattern; `tools/rand_smoke.mjs` covers it.
 - `edit_ops`: slot blink timer restarts on normal-mode key activity with a non-zero slot; FUNCTION-page CPY/PST chord redraws the full 0x1db word. Now unmasked.
 - `service_panel`: BACK/WRITE panel-test key masks and power-blink countdown sequence match; unmasked now.
 - `settings_channel`: FUNCTION page only in PATTERN WRITE; FUNCTION+CH closes on the next key scan path; START closes settings on press. Unmasked now.
@@ -139,7 +141,7 @@ from the stock 1.3.7 firmware via `tools/parity.sh`:
   FUNCTION page, CLEAR reset, STOP post-blink, track advance/section publish and section-B timing
   all match stock; both unmasked.
 
-Status: **slices 1–48 done**; parity is **45/45 MATCH** (40 golden traces + `boot_init` + web
+Status: **slices 1–48 done**; parity is **46/46 MATCH** (40 golden traces + `boot_init` + web
 WASM smoke + browser engine smoke + ARM firmware smoke + SysEx round-trip). Boot/EEPROM init,
 web/WASM + board-compatible engine adapter, the live `/emu/` switch, GD32 Δ HAL, ARM firmware
 build, SysTick/ADC/I2C/USB device HAL, ARM smoke, `.syx` packaging and hardware bring-up docs are

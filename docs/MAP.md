@@ -3,7 +3,7 @@
 Every item gets a base module + function name and a parity scenario before it is considered done.
 Addresses are from the official 1.3.7 application image at `0x08002800` (see `td3-re/ghidra_out/`).
 
-**Progress:** complete on host + web + ARM build; `tools/parity.sh` is 45/45 MATCH. The
+**Progress:** complete on host + web + ARM build; `tools/parity.sh` is 46/46 MATCH. The
 clean-room port consolidates the UI/sequencer/storage/track/LED state machine in `base/app/td3.c`
 (with `knobs.c`, `pitch.c`, `usb.c`, `boot.c`); device HAL is `base/device/gd32*.c`; the status
 column below is the original slice-plan mapping and all rows are implemented (`done`).
@@ -411,5 +411,7 @@ pattern-LED blink) are dropped by the differ; CV tolerance is 0 on both extended
 - Analog pitch CV factory-calibration float path and board-variant CC74 cutoff PWM.
 - Exact vendor random-pattern seed entropy on real hardware (host uses deterministic seed).
 - Physical-board validation/calibration: see `docs/DEVICE_BRINGUP.md`.
+- RAND shortcut (CLEAR+START/STOP in PATTERN WRITE) implemented in `base/app/td3.c`
+  (`randomize_pattern`), smoke-tested by `tools/rand_smoke.mjs`.
 - Remaining LED masks on `midi_*`/`usb_*`/`service_tuning`/`settings_sync_select` traces are
   deliberate trace-level masks (non-LED behaviour is exact).

@@ -1895,8 +1895,72 @@ static void ui_press(td3_t *t, uint8_t id)
 
 /* ---- delayed commands (fire after 75 ms held) ---- */
 
+/* RAND: CLEAR + START/STOP together in PATTERN WRITE overwrites the selected pattern
+ * (stock FUN_080076FC / RAND shortcut). Four recipe variants by pattern group. */
+static uint32_t rand_next(uint32_t *s)
+{
+    uint32_t x = *s ? *s : 0x9e3779b9u;
+    x ^= x << 13; x ^= x >> 17; x ^= x << 5;
+    *s = x;
+    return x;
+}
+
+static void randomize_pattern(td3_t *t)
+{
+    uint8_t p[0x38];
+    memset(p, 0, sizeof p);
+    uint32_t rng = (uint32_t)(t->now ^ ((uint64_t)t->now >> 32)) ^
+                   ((uint32_t)t->pattern_slot * 0x9e3779b1u) ^
+                   ((uint32_t)t->group * 0x85ebca6bu) ^ 0x13579bdfu;
+    uint8_t recipe = (uint8_t)((t->group > 6u ? 6u : t->group) >> 1);
+    unsigned steps = (recipe == 2u) ? 12u : 16u;
+    p[0] = 0;
+    p[0x31] = (steps == 12u) ? 1u : 0u;
+    p[0x32] = (uint8_t)steps;
+    uint8_t root = (uint8_t)(0x0c + (rand_next(&rng) % 25u));
+    for (unsigned i = 0; i < 16; i++) {
+        int n = root;
+        if (i && (rand_next(&rng) % (recipe == 1u ? 3u : 5u)) == 0u) {
+            uint32_t m = rand_next(&rng);
+            n += (m & 1u) ? (int)(3u + (recipe & 1u) * 4u) : -(int)(2u + (recipe & 1u) * 3u);
+        }
+        if (n < 0x0c) n = 0x0c;
+        if (n > 0x30) n = 0x30;
+        p[1 + i] = (uint8_t)n;
+        uint32_t a = rand_next(&rng) % 5u;
+        p[0x11 + i] = (uint8_t)(recipe == 3u ? (a < 2u) : (recipe == 2u ? (a < 2u) : a < 2u));
+        p[0x21 + i] = (uint8_t)((rand_next(&rng) % (recipe == 3u ? 4u : 7u)) == 0u);
+    }
+    uint16_t mask = 0, rest = 0;
+    for (unsigned i = 0; i < steps; i++) {
+        mask |= (uint16_t)(1u << i);
+        if (i != 0 && (rand_next(&rng) % 5u) == 0u) rest |= (uint16_t)(1u << i);
+    }
+    mask |= 1u;
+    rest &= (uint16_t)~1u;
+    p[0x34] = (uint8_t)(mask & 0xffu);
+    p[0x35] = (uint8_t)(mask >> 8);
+    p[0x36] = (uint8_t)(rest & 0xffu);
+    p[0x37] = (uint8_t)(rest >> 8);
+    memcpy(t->pat, p, sizeof p);
+    t->note_index = 0;
+    t->step_index = 0;
+    t->pattern_dirty = 1;
+    save_pattern(t);
+    publish_led(t);
+}
+
 static void ui_command(td3_t *t, uint8_t id)
 {
+    /* RAND shortcut: CLEAR + START/STOP held together in PATTERN WRITE (stopped or running). */
+    if (t->mode == TD3_MODE_PATTERN_WRITE && t->ui == TD3_UI_NORMAL && !t->seq.tap_mode &&
+        ((id == TD3_KEY_CLEAR && t->key_down[TD3_KEY_START_STOP] && !t->key_fired[TD3_KEY_START_STOP]) ||
+         (id == TD3_KEY_START_STOP && t->key_down[TD3_KEY_CLEAR] && !t->key_fired[TD3_KEY_CLEAR]))) {
+        t->key_fired[TD3_KEY_CLEAR] = 1;
+        t->key_fired[TD3_KEY_START_STOP] = 1;
+        randomize_pattern(t);
+        return;
+    }
     if (t->seq.tap_mode && id != TD3_KEY_START_STOP) return;
     /* BACK + WRITE/NEXT pressed together enter the SYNC settings page when stopped. */
     if (id == TD3_KEY_BACK && t->key_down[TD3_KEY_WRITE_NEXT] &&

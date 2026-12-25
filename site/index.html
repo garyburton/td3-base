@@ -59,7 +59,7 @@ th { font-weight: 700; text-transform: uppercase; letter-spacing: .06em; font-si
 
 <h2>What is ready</h2>
 <ul>
-<li><strong>Firmware parity.</strong> The C port reproduces the stock firmware's panel, sequencer, pattern/track storage, MIDI, USB, LED and service-mode behaviour. Host parity is <strong>45/45</strong> against golden traces recorded from the unmodified official image (<code>tools/parity.sh</code>).</li>
+<li><strong>Firmware parity.</strong> The C port reproduces the stock firmware's panel, sequencer, pattern/track storage, MIDI, USB, LED and service-mode behaviour. Host parity is <strong>46/46</strong> against golden traces recorded from the unmodified official image (<code>tools/parity.sh</code>).</li>
 <li><strong>Browser emulator.</strong> The emulator on this site is the same core compiled with Emscripten; a small board-compatible adapter drives the existing front panel, key matrix, LEDs and WebAudio voice.</li>
 <li><strong>Custom firmware target.</strong> <code>./build.sh --arm</code> builds a GD32F350 image (<code>.elf</code>, <code>.bin</code> and loader-ready <code>.syx</code>) with a register-level HAL: bit-banged I2C EEPROM, LED shift register, key matrix, ADC+DMA, SysTick pacing, CV/gate/accent/slide outputs, USART MIDI and a DWC2-style USB device peripheral.</li>
 <li><strong>Testing in emulation.</strong> An ARM firmware smoke test boots the built image in the JS GD32 board model and checks EEPROM defaults, LED output, USB setup, ADC/keys and MIDI output.</li>
@@ -68,7 +68,7 @@ th { font-weight: 700; text-transform: uppercase; letter-spacing: .06em; font-si
 <h2>Use it</h2>
 <pre><code>git clone https://github.com/garyburton/td3-base.git
 cd td3-base
-./build.sh --host &amp;&amp; sh tools/parity.sh   # host tests: 45/45
+./build.sh --host &amp;&amp; sh tools/parity.sh   # host tests: 46/46
 ./build.sh --web                        # build/td3-web.mjs + .wasm
 ./build.sh --arm                        # build/td3-firmware.{elf,bin,syx}
 tools/publish_site.sh                   # rebuild this site into gh-pages</code></pre>

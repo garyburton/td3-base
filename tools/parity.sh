@@ -24,6 +24,7 @@ done
 "$ROOT/build.sh" --web >/dev/null
 node "$ROOT/tools/web_smoke.mjs" || status=1
 node "$ROOT/tools/engine_smoke.mjs" || status=1
+node "$ROOT/tools/rand_smoke.mjs" || status=1
 "$ROOT/build.sh" --arm >/dev/null
 node "$ROOT/tools/arm_smoke.mjs" || status=1
 python3 "$ROOT/tools/syx_smoke.py" || status=1
