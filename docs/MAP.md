@@ -143,8 +143,29 @@ slice 5 below.
     (triplet flag >1→0, steps 0 or >0x10→0x10, pitch outside 0x0C..0x30→0x18, accent/slide >1→0),
     writes EEPROM block, sends ACK.
   Traces `usb_notes` (20), `usb_sysex` (96), `usb_pattern` (508) are event-exact and EEPROM
-  byte-exact. Remaining: real USB device controller/enumeration + USB audio/MIDI descriptors,
-  USB realtime clock/transport, invalid-request NACK details.
+  byte-exact. Remaining: USB realtime clock/transport, invalid-request NACK details.
+
+- slice 9 (USB DWC2-style device controller + enumeration): board model now drives the stock USB
+  stack through real interrupt paths instead of the configured-state shortcut. Controller model
+  covers GINTSTS device-mode bits (USBRST 0x800, ENUMDONE 0x1000, OEPINT 0x80000, IEPINT 0x40000),
+  GINTMSK, DIEPMSK/DOEPMSK (`0xb`), DAINT/DAINTMSK (`0x818` mask / `0x81c` pending), endpoint
+  IN/OUT regs (`0x900+ep*0x20` / `0xb00+ep*0x20`), DIEPEMPMSK (`0x834`) → TXFEMP (`DIEPINT bit7`)
+  → `FUN_0800c610` fill from core buffer, EP0 FIFO push port (`0x50001000+ep*0x1000`), DTXFSTS
+  space (`0x918+ep*0x20`, synthetic `0x40` so 64-byte packets pass the `> words` check), and
+  GRSTCTL/GINTSTS write-1-to-clear handling. SETUP enters via core setup buffer `+0x24` +
+  DOEPINT0 bit3/DAINT OUT ep0; `FUN_0800c8b0`/`c5e8`/`ca44`/`c5ac` drive EP0 IN/status; the
+  ENUMDONE handler's `core+0x118` callback (`FUN_0800b09c`) busy-waits on TIMER16 mailbox
+  `0x2000002c` inside the USB ISR, so the model completes it at wait loops `0x0800b0a8/b010`
+  (Unicorn cannot nest TIMER16 there). Host sequence in `usbEnumerate()` / `usbenum` script op:
+  reset → ENUMDONE → GET_DESCRIPTOR device (18), config (9, 101), strings 0–3 (4/20/10/24),
+  SET_ADDRESS 5, SET_CONFIGURATION 1, GET_CONFIGURATION (1). Descriptors: device VID 0x1397/PID
+  0x1226, composite AudioControl+MIDIStreaming config (0x65) with EP2 OUT / EP1 IN bulk 64; a
+  second TD-3-MO descriptor/string set exists in flash (`0x800d72c`, strings at `0x2000006c…`)
+  but variant selection is not yet probed. Port adds `base/app/usb.c`: exact device/config/string
+  tables, `td3_usb_control()` standard EP0 requests, `td3_usb_enum()` scripted host sequence.
+  Trace `usb_enum` (187 bytes) event-exact; EP1 IN/EP2 OUT configured after SET_CONFIGURATION.
+  Remaining: USB device-endpoint MIDI through controller (EP2 OUT RX / EP1 IN TX), alternate
+  MO descriptor selection, USB realtime clock, NACK/error cases.
 
 Trace method notes: golden traces from a mid-run snapshot carry the stock's tick phases.
 `play_long.phases` / `play_up.phases` supply the port's scan-tick and TIMER14 phase alignment

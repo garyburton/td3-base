@@ -11,19 +11,19 @@ mkdir -p "$ROOT/build"
 case "${1:---host}" in
   --host|"")
     $CC $CFLAGS -I"$ROOT/base/include" -I"$ROOT/tests" \
-      "$ROOT/base/app/knobs.c" "$ROOT/base/app/pitch.c" "$ROOT/base/app/td3.c" \
+      "$ROOT/base/app/knobs.c" "$ROOT/base/app/pitch.c" "$ROOT/base/app/td3.c" "$ROOT/base/app/usb.c" \
       "$ROOT/tests/sha256.c" "$ROOT/tests/panel_pitch.c" \
       -o "$ROOT/build/panel_pitch"
     $CC $CFLAGS -I"$ROOT/base/include" -I"$ROOT/tests" \
-      "$ROOT/base/app/knobs.c" "$ROOT/base/app/pitch.c" "$ROOT/base/app/td3.c" \
+      "$ROOT/base/app/knobs.c" "$ROOT/base/app/pitch.c" "$ROOT/base/app/td3.c" "$ROOT/base/app/usb.c" \
       "$ROOT/tests/sha256.c" "$ROOT/tests/play_pattern.c" \
       -o "$ROOT/build/play_pattern"
     $CC $CFLAGS -I"$ROOT/base/include" -I"$ROOT/tests" \
-      "$ROOT/base/app/knobs.c" "$ROOT/base/app/pitch.c" "$ROOT/base/app/td3.c" \
+      "$ROOT/base/app/knobs.c" "$ROOT/base/app/pitch.c" "$ROOT/base/app/td3.c" "$ROOT/base/app/usb.c" \
       "$ROOT/tests/sha256.c" "$ROOT/tests/play_long.c" \
       -o "$ROOT/build/play_long"
     $CC $CFLAGS -I"$ROOT/base/include" -I"$ROOT/tests" \
-      "$ROOT/base/app/knobs.c" "$ROOT/base/app/pitch.c" "$ROOT/base/app/td3.c" \
+      "$ROOT/base/app/knobs.c" "$ROOT/base/app/pitch.c" "$ROOT/base/app/td3.c" "$ROOT/base/app/usb.c" \
       "$ROOT/tests/sha256.c" "$ROOT/tests/edit_run.c" \
       -o "$ROOT/build/edit_run"
     echo "built $ROOT/build/panel_pitch $ROOT/build/play_pattern $ROOT/build/play_long $ROOT/build/edit_run"

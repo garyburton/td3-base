@@ -5,7 +5,7 @@ official 1.3.7 image) with **1:1 functional parity**, intended as the TD-3 equiv
 `fm1-base`: a reusable base layer that custom firmwares build on (as a git submodule) and that
 also compiles for the browser (WASM + AudioWorklet), like the fm1 web emulator.
 
-Status: **slices 1–8 done (host, parity)** — the C port reproduces all golden traces recorded
+Status: **slices 1–9 done (host, parity)** — the C port reproduces all golden traces recorded
 from the stock 1.3.7 firmware via `tools/parity.sh`:
 - `panel_pitch`: knob decoders, key→note mapping, pitch CV formula, PITCH/TIME/FUNCTION modes,
   octave modifiers, section A/B, LED composition (15/15 checkpoints).
@@ -46,10 +46,15 @@ from the stock 1.3.7 firmware via `tools/parity.sh`:
   (`0x1B`/`0x1A`/`0x0E`) with ACK packet streams, settings read `0x75` → `0x76` reply,
   pattern read `0x77` → `0x78` 123-byte reply and pattern write `0x78` with firmware sanity
   pass + ACK + EEPROM write-back. 20/20, 96/96 and 508/508 events exact; EEPROM byte-exact.
+- `usb_enum`: DWC2-style USB device controller model + host enumeration through the stock USB
+  ISR/stack — bus reset, ENUMDONE, EP0 setup interrupt, TXFEMP FIFO fill (`0x50000834`),
+  IN/OUT completion, refresh of EP0 descriptors (device, config, strings 0–3), SET_ADDRESS and
+  SET_CONFIGURATION (EP1 IN / EP2 OUT bulk 64 configured) plus GET_CONFIGURATION. Clean-room
+  descriptors/EP0 standard-request handling in `base/app/usb.c`; 187/187 reply bytes exact.
 
-Next slices: USB device controller/enumeration hardware model (the USB class work above assumes
-a configured host boundary), calibration/service modes, boot/EEPROM init slice, LED display
-refresh/page timing, tap write, then device HAL (GD32 + web WASM/AudioWorklet).
+Next slices: calibration/service modes, boot/EEPROM init slice, LED display refresh/page timing,
+tap write, USB device-endpoint MIDI through the controller (EP1 IN / EP2 OUT) + USB realtime
+transport, then device HAL (GD32 + web WASM/AudioWorklet).
 
 ## Layout (planned, mirroring fm1-base)
 

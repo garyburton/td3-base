@@ -209,8 +209,10 @@ typedef struct td3 {
     uint8_t ext_state;                /* 0 stopped, 1 FA-armed, 2 external clock running */
     uint8_t ext_key_armed;            /* START key armed, waiting for first F8 (pre-roll) */
 
-    /* USB MIDI class logging (packets assumed delivered by a configured device) */
+    /* USB device state and MIDI class logging */
     uint8_t usb_attached;
+    uint8_t usb_address;              /* SET_ADDRESS (0..127) */
+    uint8_t usb_config;               /* SET_CONFIGURATION */
     uint8_t usb_rx_raw[256];          /* raw MIDI bytes accumulated from USB-MIDI packets */
     uint16_t usb_rx_raw_len;
     uint8_t usb_din_pending[256];     /* raw SysEx owed to DIN OUT after handler delay */
@@ -240,6 +242,8 @@ void td3_key_raw(td3_t *t, uint8_t id, uint8_t down); /* debounced matrix event 
 void td3_midi_rx(td3_t *t, const uint8_t *bytes, uint32_t n); /* DIN MIDI IN bytes */
 void td3_usb_attach(td3_t *t);                                /* host has configured USB MIDI */
 void td3_usb_midi_rx(td3_t *t, const uint8_t *packets, uint32_t n); /* USB-MIDI event packets */
+uint32_t td3_usb_control(td3_t *t, const uint8_t setup[8]);   /* EP0 standard request */
+void td3_usb_enum(td3_t *t);                                  /* scripted host enumeration */
 void td3_run_cycles(td3_t *t, uint64_t cycles);
 
 #endif /* TD3_H */

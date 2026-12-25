@@ -153,6 +153,11 @@ int main(int argc, char **argv)
             if (n_act < MAX_ACT) acts[n_act++] = a;
             continue;
         }
+        if (!strcmp(op, "usbenum")) {
+            strcpy(a.op, "usbenum");
+            if (n_act < MAX_ACT) acts[n_act++] = a;
+            continue;
+        }
         int got = sscanf(p, "%15s %li %li %li", a.op, &a.a, &a.b, &a.c);
         if (got < 2) continue;
         if (!strcmp(a.op, "init")) {
@@ -251,6 +256,8 @@ int main(int argc, char **argv)
             td3_usb_midi_rx(&g_t, a->rx, a->nrx);
         } else if (!strcmp(a->op, "usbcfg")) {
             td3_usb_attach(&g_t);
+        } else if (!strcmp(a->op, "usbenum")) {
+            td3_usb_enum(&g_t);
         }
     }
     emit_changes(g_u);

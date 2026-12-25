@@ -39,6 +39,7 @@ pattern's LED) and are masked out by `tools/trace_diff.mjs`; all other bits must
 | `usb_notes.json` | USB-MIDI notes/off via class RX ring, live voice + USB→DIN forwarding; 20/20 events exact |
 | `usb_sysex.json` | USB settings writes `1B`/`1A`/`0E` with ACK streams + forwarding, `75` → `76` settings reply; 96/96 events exact |
 | `usb_pattern.json` | USB pattern reads `77` → `78` replies, pattern write `78` sanitizer + ACK, read-back + EEPROM write-back; 508/508 events exact |
+| `usb_enum.json` | host enumeration through DWC2-style USB controller + stock USB stack: device/config/string descriptors, SET_ADDRESS, SET_CONFIGURATION, GET_CONFIGURATION; 187/187 bytes exact (EP1 IN/EP2 OUT configured) |
 | `edit_pitch.script`, `edit_ops.script`, `track_*.script`, `settings_*.script` | key/adc scripts shared by `emu/record_edit.mjs` and `tests/edit_run.c` |
 | `play_long.phases`, `play_up.phases`, `edit_*.phases`, `track_*.phases`, `settings_*.phases` | trace config for the runner: phase hints plus scenario/eeprom/script/mask/tolerances |
 | `boot_eeprom.bin/.json` | EEPROM contents after blank-EEPROM boot (defaults + 64 patterns) |
@@ -47,7 +48,7 @@ pattern's LED) and are masked out by `tools/trace_diff.mjs`; all other bits must
 | `eeprom_track_write.bin`, `eeprom_track_play.bin` | EEPROM after each track scenario |
 | `eeprom_settings_channel.bin`, `eeprom_settings_sync.bin`, `eeprom_settings_sync_select.bin` | EEPROM after each settings scenario |
 | `eeprom_midi_notes.bin`, `eeprom_midi_sysex.bin`, `eeprom_midi_sync.bin`, `eeprom_midi_key_start.bin` | EEPROM after each MIDI scenario |
-| `eeprom_usb_notes.bin`, `eeprom_usb_sysex.bin`, `eeprom_usb_pattern.bin` | EEPROM after each USB-MIDI scenario |
+| `eeprom_usb_notes.bin`, `eeprom_usb_sysex.bin`, `eeprom_usb_pattern.bin`, `eeprom_usb_enum.bin` | EEPROM after each USB-MIDI scenario |
 
 Event traces (`play_pattern`, `play_long`, `play_up`): `press_events` cover the 250-unit key
 hold, `run_events` the units after release (offset by `press_units` when merged). The differ
