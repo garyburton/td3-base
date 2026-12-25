@@ -32,11 +32,14 @@ case "${1:---host}" in
     echo "built $ROOT/build/panel_pitch $ROOT/build/play_pattern $ROOT/build/play_long $ROOT/build/edit_run $ROOT/build/boot_init"
     ;;
   --web)
-    if ! command -v emcc >/dev/null 2>&1; then
-      if [ -f /opt/data/emsdk/emsdk_env.sh ]; then . /opt/data/emsdk/emsdk_env.sh >/dev/null 2>&1; fi
+    EMCC="${EMCC:-}"
+    if [ -z "$EMCC" ]; then
+      if command -v emcc >/dev/null 2>&1; then EMCC=emcc
+      elif [ -x /opt/data/emsdk/upstream/emscripten/emcc ]; then EMCC=/opt/data/emsdk/upstream/emscripten/emcc
+      elif [ -x /workspace/opt/data/emsdk/upstream/emscripten/emcc ]; then EMCC=/workspace/opt/data/emsdk/upstream/emscripten/emcc
+      else echo "emcc not found (set EMCC or source emsdk_env.sh)" >&2; exit 1; fi
     fi
-    command -v emcc >/dev/null 2>&1 || { echo "emcc not found (source /opt/data/emsdk/emsdk_env.sh)" >&2; exit 1; }
-    emcc -std=c11 -O2 -I"$ROOT/base/include" \
+    "$EMCC" -std=c11 -O2 -I"$ROOT/base/include" \
       "$ROOT/base/app/knobs.c" "$ROOT/base/app/pitch.c" "$ROOT/base/app/td3.c" \
       "$ROOT/base/app/usb.c" "$ROOT/base/app/boot.c" "$ROOT/web/td3_web.c" \
       -o "$ROOT/build/td3-web.mjs" \
