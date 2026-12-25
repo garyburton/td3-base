@@ -3,7 +3,8 @@
 Clean-room C implementation of the **Behringer TD-3** firmware (reverse-engineered from the
 official 1.3.7 image) with **1:1 functional parity**, intended as the TD-3 equivalent of
 `fm1-base`: a reusable base layer that custom firmwares build on (as a git submodule) and that
-also compiles for the browser (WASM + AudioWorklet), like the fm1 web emulator.
+also compiles for the browser (WASM + AudioWorklet), like the fm1 web emulator. Live site:
+<https://garyburton.github.io/td3-base/> (emulator at `/emu/`).
 
 Status: **slices 1–48 done (host parity + web/WASM + ARM firmware)** — the C port reproduces all golden traces recorded
 from the stock 1.3.7 firmware via `tools/parity.sh`:
@@ -154,9 +155,12 @@ base/app/              clean-room core: td3.c (UI/sequencer/storage/tracks/LED/M
 base/device/           GD32F350 HAL: gd32.c (GPIO/I2C/LED/keys/CV/MIDI/ADC+DMA/SysTick),
                        gd32_usb.c (DWC2-style USBFS device)
 firmware/              custom firmware entry, startup/linker
-web/                   td3_web.c WASM shim, td3-engine.js board adapter
+web/                   td3_web.c WASM shim, td3-engine.js board adapter, web/ui front panel,
+                       web/audio worklet voice
+site/                  landing page published by tools/publish_site.sh to gh-pages
 tests/                 host parity runners + boot_init + panel_pitch
-tools/                 parity.sh, trace_diff.mjs, web/engine/arm/syx smoke tests, td3fw.py
+tools/                 parity.sh, trace_diff.mjs, web/engine/arm/syx smoke tests, td3fw.py,
+                       publish_site.sh (builds + publishes the site/emu to gh-pages)
 traces/                golden traces, scripts, EEPROM fixtures
 docs/                  MAP.md (RE map/status), DEVICE_BRINGUP.md (hardware checklist)
 docs/MAP.md    1.3.7 firmware address -> td3-base module map (the porting checklist)

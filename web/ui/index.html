@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TD-3 in the browser</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<main>
+  <div class="devicebox">
+    <div class="device" id="device">
+      <svg id="panel" viewBox="8 8 1984 1042" aria-hidden="true" focusable="false"></svg>
+      <div id="controls" role="group" aria-label="TD-3 front panel"></div>
+    </div>
+  </div>
+</main>
+<div class="rotate" id="rotate" role="dialog" aria-labelledby="rotate-title">
+  <div class="phone" aria-hidden="true"></div>
+  <p id="rotate-title">Turn your phone sideways</p>
+  <p>The TD-3 is a wide box.</p>
+  <button type="button" id="stay">Carry on in portrait</button>
+</div>
+<script src="handlers.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>

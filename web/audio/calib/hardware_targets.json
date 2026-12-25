@@ -1,0 +1,135 @@
+{
+ "source": {
+  "mrcard": {
+   "url": "https://www.youtube.com/watch?v=i1KEcB121Tg",
+   "title": "Behringer TD-3 Cutoff & Resonance | Acid Filter Demo (No Talking) - Mr. Card Synths",
+   "file": "mrcard_0_80.wav",
+   "window": "0:00-1:20 of the video",
+   "audio_chain": "API 3124 pre -> Apogee Symphony, 'No EQ, no compression' (description)"
+  },
+  "loopop": {
+   "url": "https://www.youtube.com/watch?v=fcC572m8rHs",
+   "title": "BEHRINGER TD-3 Review & tutorial // vs TB-303, RE-303 and x0xb0x - loopop",
+   "file": "loopop_310_415.wav",
+   "window": "5:10-6:55 of the video (Filter & resonance / Envelope chapters)",
+   "audio_chain": "direct, narration overlaps some demos"
+  }
+ },
+ "targets": {
+  "mrcard_pattern": {
+   "desc": "16-step acid pattern, hand sweeping CUTOFF/RESONANCE; saw wave, distortion off (frames at 0:00)",
+   "step_s": 0.1339,
+   "bar_s": 2.1424,
+   "bar_centroid_low_median": 161.7,
+   "bar_centroid_high_median": 2121.2,
+   "centroid_swing_ratio": 13.12,
+   "n_bars": 37,
+   "note": "bar centroids are whole-bar (16-note) features; low/high groups are the 25th/75th percentile medians over the clip",
+   "intra_step_decay_ratio": 0.967,
+   "intra_step_decay_ratio_n": 85,
+   "gate_fraction_of_step": 0.952,
+   "slides": {
+    "glide_steps_detected": [
+     4,
+     7,
+     9,
+     15
+    ],
+    "settle_95_ms_median": 75.0,
+    "settle_95_ms_p25_p75": [
+     62.5,
+     80.0
+    ],
+    "tau_ms_estimate": 39.9,
+    "level_after_vs_before": 0.942,
+    "boundary_dip_ratio": 0.976,
+    "notes": "glide starts at the previous pitch and settles at the target; level is flat across the boundary (no envelope retrigger); the target is ~0.9 of the preceding level (natural decay continues)",
+    "n_events": 15
+   }
+  },
+  "loopop_res_max_env0": {
+   "n": 10,
+   "centroid": {
+    "median": 783.95,
+    "min": 538.9,
+    "max": 1516.5
+   },
+   "cut20": {
+    "median": 2072.0,
+    "min": 856.0,
+    "max": 3536.0
+   },
+   "prom_db": {
+    "median": 10.68,
+    "min": 10.44,
+    "max": 11.35
+   },
+   "prom_hz": {
+    "median": 1364.0,
+    "min": 136.0,
+    "max": 5184.0
+   },
+   "f0": {
+    "median": 135.95,
+    "min": 135.7,
+    "max": 136.3
+   },
+   "harm": {
+    "median": 0.855,
+    "min": 0.83,
+    "max": 0.93
+   },
+   "rms": {
+    "median": 0.065,
+    "min": 0.038,
+    "max": 0.08
+   },
+   "settings": "narrated: cutoff all the way up, resonance all the way up, envelope all the way down, accent down, saw"
+  },
+  "loopop_env_demo": {
+   "n": 12,
+   "centroid": {
+    "median": 472.2,
+    "min": 352.8,
+    "max": 1380.0
+   },
+   "cut20": {
+    "median": 994.0,
+    "min": 724.0,
+    "max": 3556.0
+   },
+   "prom_db": {
+    "median": 10.915,
+    "min": 10.59,
+    "max": 11.44
+   },
+   "prom_hz": {
+    "median": 1296.0,
+    "min": 136.0,
+    "max": 3956.0
+   },
+   "f0": {
+    "median": 135.9,
+    "min": 135.4,
+    "max": 136.4
+   },
+   "harm": {
+    "median": 0.935,
+    "min": 0.85,
+    "max": 0.94
+   },
+   "rms": {
+    "median": 0.068,
+    "min": 0.05,
+    "max": 0.084
+   },
+   "settings": "envelope knob being raised during a held note (exact positions not stated per frame)"
+  },
+  "loopop_held_note_f0": {
+   "median": 136.1,
+   "min": 135.3,
+   "max": 137.1,
+   "n_windows": 91
+  }
+ }
+}

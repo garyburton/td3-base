@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>td3-base — clean-room Behringer TD-3 firmware + web emulator</title>
+<meta name="description" content="Clean-room C reimplementation of the Behringer TD-3 1.3.7 firmware with 1:1 parity, a browser emulator, and a GD32 custom-firmware base.">
+<style>
+:root {
+  --paper: #fbf8f1; --sheet: #efe9dc; --rule: #ddd4c2; --ink: #1e2b5a; --muted: #5d6585;
+  --hot: #e5482e; --hot-t: #f8d3c9; --cool: #d9a21b; --cool-t: #f5e4b8;
+  --hot-ink: #c23a22;
+  color-scheme: light;
+}
+body {
+  background: var(--paper); color: var(--ink); margin: 0;
+  font: 400 17px/1.6 "Helvetica Neue", Helvetica, Arial, sans-serif;
+  padding-inline: 16px; padding-block: 32px 64px;
+}
+main { max-width: 46rem; margin: 0 auto; }
+h1, h2, h3 { font-family: inherit; text-wrap: balance; line-height: 1.2; }
+h1 { font-size: 2.2rem; font-weight: 700; margin: 0 0 .4rem; letter-spacing: .02em; }
+h2 { font-size: 1.3rem; font-weight: 700; margin: 3rem 0 .8rem; padding-top: .8rem; border-top: 2px solid var(--ink); }
+h3 { font-size: 1.1rem; font-weight: 700; margin: 2rem 0 .5rem; }
+p, li { max-width: 65ch; }
+p { margin: 0 0 1rem; }
+ul, ol { padding-left: 1.3rem; margin: 0 0 1rem; }
+li { margin: .2rem 0; }
+li::marker { color: var(--hot); }
+strong { font-weight: 700; }
+a { color: var(--ink); text-decoration-color: var(--hot); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+a:hover { background: var(--hot-t); }
+code, pre { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .86em; }
+code { background: var(--sheet); padding: .08em .35em; border-radius: 3px; }
+pre { background: var(--sheet); border-radius: 6px; padding: 14px 16px; overflow-x: auto; line-height: 1.45; margin: 0 0 1.2rem; }
+pre code { background: none; padding: 0; font-size: inherit; }
+.table { overflow-x: auto; margin: 0 0 1.3rem; }
+table { border-collapse: collapse; width: 100%; font-size: .95rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; vertical-align: top; padding: .45rem .7rem .45rem 0; border-bottom: 1px solid var(--rule); }
+th { font-weight: 700; text-transform: uppercase; letter-spacing: .06em; font-size: .78rem; color: var(--muted); border-bottom: 2px solid var(--ink); }
+.lede { margin-bottom: 1.6rem; }
+.status { background: var(--sheet); border-radius: 6px; padding: 12px 16px; margin-bottom: 1.1rem; }
+.status p { margin: 0; }
+.site { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem 1.2rem; margin: 0 0 1.6rem; padding-bottom: .5rem; border-bottom: 2px solid var(--ink); }
+.site .home { font-size: 1.1rem; font-weight: 700; letter-spacing: .04em; color: var(--ink); text-decoration: none; }
+.site .home:hover { color: var(--hot-ink); background: none; }
+.site nav { margin-left: auto; display: flex; flex-wrap: wrap; gap: .2rem 1rem; font-size: .92rem; }
+.site nav a { color: var(--ink); text-underline-offset: 3px; }
+.callout { border-left: 4px solid var(--cool); background: var(--cool-t); padding: 10px 16px; margin: 0 0 1.2rem; max-width: 65ch; border-radius: 0 6px 6px 0; }
+.callout p { margin: 0; }
+</style>
+</head>
+<body>
+<header class="site"><a class="home" href="./">td3-base</a><nav><a href="emu/">Emulator</a><a href="https://github.com/garyburton/td3-base">Source</a><a href="https://github.com/garyburton/td3-base/blob/main/STATUS.md">Status</a></nav></header>
+<main>
+<h1>td3-base</h1>
+<p class="lede">A clean-room C reimplementation of the <strong>Behringer TD-3</strong> 1.3.7 firmware with 1:1 functional parity, plus a browser build and a GD32F350 custom-firmware base.</p>
+<div class="status"><p><strong>Try it:</strong> <a href="emu/">the browser emulator</a> runs the clean-room firmware compiled to WebAssembly behind a TD-3 front panel and 303-style audio voice. Press START / STOP to play, change MODE / TEMPO / TRACK-GROUP, and edit patterns with the panel keys.</p></div>
+
+<h2>What is ready</h2>
+<ul>
+<li><strong>Firmware parity.</strong> The C port reproduces the stock firmware's panel, sequencer, pattern/track storage, MIDI, USB, LED and service-mode behaviour. Host parity is <strong>45/45</strong> against golden traces recorded from the unmodified official image (<code>tools/parity.sh</code>).</li>
+<li><strong>Browser emulator.</strong> The emulator on this site is the same core compiled with Emscripten; a small board-compatible adapter drives the existing front panel, key matrix, LEDs and WebAudio voice.</li>
+<li><strong>Custom firmware target.</strong> <code>./build.sh --arm</code> builds a GD32F350 image (<code>.elf</code>, <code>.bin</code> and loader-ready <code>.syx</code>) with a register-level HAL: bit-banged I2C EEPROM, LED shift register, key matrix, ADC+DMA, SysTick pacing, CV/gate/accent/slide outputs, USART MIDI and a DWC2-style USB device peripheral.</li>
+<li><strong>Testing in emulation.</strong> An ARM firmware smoke test boots the built image in the JS GD32 board model and checks EEPROM defaults, LED output, USB setup, ADC/keys and MIDI output.</li>
+</ul>
+
+<h2>Use it</h2>
+<pre><code>git clone https://github.com/garyburton/td3-base.git
+cd td3-base
+./build.sh --host &amp;&amp; sh tools/parity.sh   # host tests: 45/45
+./build.sh --web                        # build/td3-web.mjs + .wasm
+./build.sh --arm                        # build/td3-firmware.{elf,bin,syx}
+tools/publish_site.sh                   # rebuild this site into gh-pages</code></pre>
+
+<h2>How it fits together</h2>
+<ul>
+<li><code>base/app/</code> — clean-room core: UI, sequencer, patterns, tracks, settings, LED and MIDI logic.</li>
+<li><code>base/device/</code> — GD32F350 HAL (GPIO/I2C/ADC/LED/USART/SysTick/USB) for real hardware.</li>
+<li><code>web/</code> — WASM shim, board adapter, shared TD-3 front panel and audio worklet; <code>tools/publish_site.sh</code> builds this site.</li>
+<li><code>traces/</code> — golden traces from stock 1.3.7 used as the parity oracle.</li>
+<li><code>docs/DEVICE_BRINGUP.md</code> — checklist for the parked physical-board bring-up and calibration.</li>
+</ul>
+
+<div class="callout"><p><strong>Hardware status:</strong> the firmware and HAL are built and validated in the emulator; flashing/calibration on a physical TD-3 is deliberately parked until there is a custom firmware worth putting on it.</p></div>
+
+<h2>Related</h2>
+<ul>
+<li><a href="https://github.com/garyburton/td3-re">td3-re</a> — reverse-engineering evidence, Ghidra output, the stock-firmware Unicorn board model/snapshot and the original emulator site.</li>
+<li><a href="https://garyburton.github.io/td3-re/emu/?stock=1">Stock 1.3.7 on the Unicorn board model</a> — the unmodified official firmware running in the browser.</li>
+</ul>
+
+<p style="margin-top:3rem;font-size:.9rem;color:var(--muted)">TD-3 is a trademark of its owner; this project is not affiliated with Behringer or Music Tribe.</p>
+</main>
+</body>
+</html>

@@ -1,0 +1,5 @@
+{
+  "type": "module",
+  "private": true,
+  "description": "TD-3 browser audio engine — pure DSP core"
+}
