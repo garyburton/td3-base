@@ -120,22 +120,18 @@ static void publish_led(td3_t *t)
          * the selected pattern's key LED */
         w = TD3_LED_POWER0 | TD3_LED_POWER1 | TD3_LED_NORMAL | TD3_LED_PITCH |
             TD3_LED_ACCENT | TD3_LED_TIME | 0x100u;
-        if (t->mode == TD3_MODE_PATTERN_WRITE || t->mode == TD3_MODE_PATTERN_PLAY) {
-            seed_blink(t);
-            if (t->slot_enabled && t->edit_blink_phase)
-                w |= pattern_slot_led(t->pattern_slot);
-        }
+        seed_blink(t);
+        if (t->slot_enabled && t->edit_blink_phase)
+            w |= pattern_slot_led(t->pattern_slot);
     } else {
         w |= TD3_LED_NORMAL;
         w |= (t->section == TD3_SECTION_A) ? TD3_LED_ACCENT : TD3_LED_SLIDE;
-        if (t->mode == TD3_MODE_PATTERN_WRITE || t->mode == TD3_MODE_PATTERN_PLAY) {
-            if (t->seq.active) {
-                if (t->seq.blink_bit) w |= pattern_slot_led(t->pattern_slot);
-            } else if (t->slot_enabled && t->edit_blink_phase) {
-                w |= pattern_slot_led(t->pattern_slot);
-            }
-            if (t->seq.active) w |= TD3_LED_START;
+        if (t->seq.active) {
+            if (t->seq.blink_bit) w |= pattern_slot_led(t->pattern_slot);
+        } else if (t->slot_enabled && t->edit_blink_phase) {
+            w |= pattern_slot_led(t->pattern_slot);
         }
+        if (t->seq.active) w |= TD3_LED_START;
     }
     if (t->led == w) return;
     t->led = w;
@@ -1503,6 +1499,8 @@ void td3_set_adc(td3_t *t, uint8_t ch, uint32_t value)
         if (t->mode < TD3_MODE_PATTERN_PLAY) {
             load_track(t);
             track_apply_byte(t);
+            if (t->track[0xfa] < 0xfau) t->slot_enabled = 1;
+            publish_led(t);
         } else {
             load_pattern(t);
         }
@@ -1522,6 +1520,7 @@ void td3_set_adc(td3_t *t, uint8_t ch, uint32_t value)
                 t->append_start = t->append_end = t->append_section = 0;
                 load_track(t);
                 track_apply_byte(t);
+                t->slot_enabled = 1;
             } else {
                 t->transpose_global = 0;
                 if (m == TD3_MODE_PATTERN_WRITE || m == TD3_MODE_PATTERN_PLAY) load_pattern(t);
