@@ -156,6 +156,11 @@ void td3_gd32_init(void)
 #define DMA_BASE 0x40020000u
 void td3_gd32_adc_init(uint16_t *ring)
 {
+    /* Reset calibration, then calibrate the ADC (GD32F350 CTL1 bits 3/2). */
+    RG(ADC_BASE, 0x08u) |= (1u << 3);
+    for (volatile uint32_t d = 0; d < 200u; d++) { }
+    RG(ADC_BASE, 0x08u) |= (1u << 2);
+    for (volatile uint32_t d = 0; d < 2000u; d++) { }
     /* Sequence: IN0, IN1, IN2 (3 conversions, 8 scans per 24-entry ring). */
     RG(ADC_BASE, 0x2cu) = (2u << 20);                 /* RSQ0: RL=3 */
     RG(ADC_BASE, 0x34u) = 0u | (1u << 5) | (2u << 10); /* RSQ2: IN0, IN1, IN2 */
