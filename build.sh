@@ -14,7 +14,11 @@ case "${1:---host}" in
       "$ROOT/base/app/knobs.c" "$ROOT/base/app/pitch.c" "$ROOT/base/app/td3.c" \
       "$ROOT/tests/sha256.c" "$ROOT/tests/panel_pitch.c" \
       -o "$ROOT/build/panel_pitch"
-    echo "built $ROOT/build/panel_pitch"
+    $CC $CFLAGS -I"$ROOT/base/include" -I"$ROOT/tests" \
+      "$ROOT/base/app/knobs.c" "$ROOT/base/app/pitch.c" "$ROOT/base/app/td3.c" \
+      "$ROOT/tests/sha256.c" "$ROOT/tests/play_pattern.c" \
+      -o "$ROOT/build/play_pattern"
+    echo "built $ROOT/build/panel_pitch $ROOT/build/play_pattern"
     ;;
   *)
     echo "usage: build.sh [--host]" >&2

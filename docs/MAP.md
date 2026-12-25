@@ -3,10 +3,27 @@
 Every item gets a base module + function name and a parity scenario before it is considered done.
 Addresses are from the official 1.3.7 application image at `0x08002800` (see `td3-re/ghidra_out/`).
 
-**Progress:** slice 1 (panel: knobs, pitch/CV, PITCH/TIME/FUNCTION, octave modifiers, section
-A/B, LED compose, 75 ms command timer) is implemented in C (`base/app/{knobs,pitch,td3}.c`) and
-passes `tools/parity.sh` against `traces/panel_pitch.json` on the host build. Golden traces mask
-one flashing LED bit (`0x400000`, selected-pattern LED follows the beat).
+**Progress:** slices 1–2 pass `tools/parity.sh` on the host build.
+- slice 1 (panel): knobs, pitch/CV, PITCH/TIME/FUNCTION, octave modifiers, section A/B, LED
+  compose, 75 ms command timer — `traces/panel_pitch.json`.
+- slice 2 (sequencer/MIDI out): TIMER13 24 ppqn tick wheel (CAR=(6000000/BPM+12)/24, PSC=0x68f),
+  start/stop, step player, half-step gate/MIDI note-off, legato/slide path, rests/ties, MIDI
+  FA/F8/note on/off, START LED — `traces/play_pattern.json` (60 events, ≤5 unit timing delta).
+Golden traces mask one flashing LED bit (`0x400000`, selected-pattern LED follows the beat);
+playback event timestamps allow `time_tolerance` 8 and `led_time_tolerance` 64 units because the
+stock key-scan/display tick phase depends on boot state.
+
+Sequencer struct (stock `0x20000418`): +0x08 step, +0x0c half toggle, +0x10 active, +0x14 note
+cursor, +0x18/+0x1c TIMER13 CAR/PSC, +0x20/+0x24 blink counter/limit, +0x28 slide state,
++0x2c transpose, +0x4c/+0x50 sub-tick counter/limit (2/3 straight, 3/2 triplet), +0x54 MIDI clock
+pending count. Step = two sub-tick wraps (6 ticks straight, 8 triplet). `FUN_08007E04` note-on /
+`FUN_08007E58` legato note-on / `FUN_08007D90` note-off (80 note 40) / `FUN_08007DD0` legato
+completion on the 5 ms scan tick; `FUN_080066F8` sends FA+F8; `FUN_08006664` sends pending F8s;
+ISR `FUN_08008BC0`, step `FUN_08008004`, half-step `FUN_08007CA4`, step wrap `FUN_08007CE4`,
+sub-wrap `FUN_08007FE4`, sub-tick limits `FUN_08008294`. GROUP knob → EEPROM pattern block:
+<0x300→48, <0x700→32, <0xb00→16, else→0 (bank of 16).
+Pattern end (`FUN_080080CC`: pattern/track chaining) is currently a reset in the port — needs the
+track/pattern-chain slice before a whole-bar-loop trace can pass.
 
 ## Boot / clock / core
 

@@ -51,6 +51,9 @@ enum { TD3_SECTION_A = 0, TD3_SECTION_B = 1 };
 /* Delayed panel commands (START/STOP, CLEAR, BACK, WRITE/NEXT) need ~75 ms hold */
 #define TD3_HOLD_CYCLES ((uint64_t)TD3_CPU_HZ * 75u / 1000u)
 
+/* Main-loop key/scan tick (5 ms): stock 1 ms flag divided through FUN_08008884 */
+#define TD3_SCAN_CYCLES ((uint64_t)TD3_CPU_HZ * 5u / 1000u)
+
 /* 23-bit LED word bits (decoded from the shift register; see MAP.md) */
 #define TD3_LED_POWER0   0x000001u
 #define TD3_LED_POWER1   0x000002u
@@ -74,6 +77,30 @@ typedef struct {
     void (*midi_out)(void *ctx, uint8_t byte); /* USART0 DATA */
 } td3_io_t;
 
+/* Sequencer state (mirrors the stock player struct at 0x20000418; docs/MAP.md). */
+typedef struct {
+    uint8_t active;         /* playing (player +0x10) */
+    uint8_t step;           /* next/current step index (+0x08) */
+    uint8_t half;           /* sub-tick half toggle (+0x0c) */
+    uint8_t note_idx;       /* note cursor (+0x14) */
+    uint8_t slide_state;    /* slide legato flag (+0x28) */
+    uint8_t transpose;      /* track transpose (+0x2c) */
+    uint8_t clock_pending;  /* MIDI clock bytes owed (+0x54) */
+    uint32_t sub_cur;       /* (+0x4c) */
+    uint32_t sub_limit;     /* (+0x50) 3 triplet / 2 straight */
+    uint32_t blink_cur;     /* (+0x20) */
+    uint32_t blink_limit;   /* (+0x24) 2 triplet / 3 straight */
+    uint8_t blink_bit;      /* selected-pattern LED blink state */
+    uint8_t midi_note;      /* 0x200004c3: note last sent on (DIN) */
+    uint8_t midi_vel;       /* 0x2000050c */
+    uint8_t note_active;    /* 0x200004dc: note on sent, off owed */
+    uint8_t slide_pending;  /* 0x20000500: legato note-off pending (main loop) */
+    uint8_t slide_note;     /* 0x2000050d */
+    uint16_t t13_car;       /* TIMER13 CAR (2475 at 101 BPM) */
+    uint16_t t13_psc;       /* TIMER13 PSC (1679) */
+    uint64_t next_tick13;   /* cycle time of next TIMER13 tick */
+} td3_seq_t;
+
 typedef struct td3 {
     td3_io_t io;
     const uint8_t *eeprom;
@@ -84,6 +111,7 @@ typedef struct td3 {
     uint16_t bpm;
     uint8_t group;
     uint64_t now;           /* cycles since init (168 MHz time base) */
+    uint64_t next_scan;     /* next 5 ms main-loop tick */
 
     uint8_t ui;             /* TD3_UI_* */
     uint8_t section;        /* TD3_SECTION_* */
@@ -95,6 +123,8 @@ typedef struct td3 {
     uint8_t key_down[TD3_KEY_COUNT];
     uint64_t key_t0[TD3_KEY_COUNT];
     uint8_t key_fired[TD3_KEY_COUNT];
+
+    td3_seq_t seq;
 
     uint16_t cv;
     uint32_t led;

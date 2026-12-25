@@ -22,9 +22,15 @@ pattern's LED) and are masked out by `tools/trace_diff.mjs`; all other bits must
 | file | what |
 |---|---|
 | `panel_pitch.json` | PATTERN WRITE panel script: PITCH MODE note entry, DOWN/UP octave modifiers, TIME MODE, WRITE/NEXT, ACCENT/UP/DOWN, FUNCTION, ACCENT/SLIDE section |
-| `play_pattern.json` | PATTERN PLAY: START/STOP held ~125 units, then 1400 units of playback: CV/gate/accent/slide/LED edges and MIDI OUT bytes |
+| `play_pattern.json` | PATTERN PLAY: START/STOP held 250 units, then 1400 units of playback: CV/gate/accent/slide/LED edges and MIDI OUT bytes |
 | `boot_eeprom.bin/.json` | EEPROM contents after blank-EEPROM boot (defaults + 64 patterns) |
 | `eeprom_panel.bin`, `eeprom_play.bin` | EEPROM after each scenario |
+
+`play_pattern.json` is an **event trace**: `press_events` cover the 250-unit key hold,
+`run_events` the 1400 units after release (offset by `press_units` when merged). The differ
+compares one merged timeline: event order and values must match exactly; timestamps may differ
+by `time_tolerance` units (LED edges by `led_time_tolerance`). This absorbs the stock key-scan /
+display-refresh tick phase without weakening the sequence or values.
 
 ## Re-recording
 

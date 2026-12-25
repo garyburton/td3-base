@@ -2,6 +2,11 @@
 // Compare a golden trace (stock 1.3.7) with a trace produced by the td3-base port.
 // Usage: node tools/trace_diff.mjs expected.json actual.json [--max N]
 // Exit code 0 = identical, 1 = differences (printed as path: expected != actual).
+//
+// Two trace shapes are supported:
+//  - checkpoint traces (steps[]): every field must match after applying led_flash_mask
+//  - event traces (press_events[]/run_events[]): event order and values must match exactly;
+//    timestamps may differ by time_tolerance units (led_time_tolerance for LED edges)
 import fs from 'fs';
 
 const [expectedPath, actualPath, ...rest] = process.argv.slice(2);
@@ -21,8 +26,10 @@ function maskLed(v) {
 }
 
 const diffs = [];
+const cap = () => diffs.length >= maxOut + 1;
+
 function walk(x, y, path, key) {
-  if (diffs.length >= maxOut + 1) return;
+  if (cap()) return;
   if (key === 'led') { x = maskLed(x); y = maskLed(y); }
   if (typeof x !== typeof y) { diffs.push(`${path}: expected ${JSON.stringify(x)} != actual ${JSON.stringify(y)}`); return; }
   if (x === null || y === null || typeof x !== 'object') {
@@ -43,7 +50,66 @@ function walk(x, y, path, key) {
     walk(x[k], y[k], `${path}.${k}`, k);
   }
 }
-walk(a, b, '$');
+
+/* ---- event traces: compare event streams with timestamp tolerances ---- */
+
+const isEventTrace = Array.isArray(a.press_events) || Array.isArray(a.run_events);
+const timeTol = a.time_tolerance != null ? Number(a.time_tolerance) : 0;
+const ledTol = a.led_time_tolerance != null ? Number(a.led_time_tolerance) : timeTol;
+
+function evBody(e) {
+  const o = {};
+  for (const k of Object.keys(e).sort()) if (k !== 'u') o[k] = k === 'led' ? maskLed(e[k]) : e[k];
+  return JSON.stringify(o);
+}
+
+function cmpEventStream(name, exp, act) {
+  exp = Array.isArray(exp) ? exp : [];
+  act = Array.isArray(act) ? act : [];
+  const split = (arr) => ({
+    led: arr.filter((e) => 'led' in e),
+    seq: arr.filter((e) => !('led' in e)),
+  });
+  const E = split(exp), A = split(act);
+  for (const kind of ['seq', 'led']) {
+    const tol = kind === 'led' ? ledTol : timeTol;
+    const es = E[kind], as = A[kind];
+    if (es.length !== as.length) diffs.push(`${name}.${kind}.length: expected ${es.length} != actual ${as.length}`);
+    const n = Math.min(es.length, as.length);
+    let shownTime = 0;
+    for (let i = 0; i < n && !cap(); i++) {
+      const be = evBody(es[i]), ba = evBody(as[i]);
+      if (be !== ba) diffs.push(`${name}.${kind}[${i}]: expected ${be} != actual ${ba}`);
+      if (typeof es[i].u === 'number' && typeof as[i].u === 'number') {
+        const du = Math.abs(es[i].u - as[i].u);
+        if (du > tol && shownTime < 12) {
+          diffs.push(`${name}.${kind}[${i}].u: expected ${es[i].u} actual ${as[i].u} (delta ${du} > ${tol}) event ${be}`);
+          shownTime++;
+        }
+      }
+    }
+  }
+}
+
+if (isEventTrace) {
+  const skip = new Set(['press_events', 'run_events']);
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    if (skip.has(k)) continue;
+    if (!(k in b)) { diffs.push(`$.${k}: missing in actual`); continue; }
+    walk(a[k], b[k], `$.${k}`, k);
+  }
+  // Compare one merged timeline: run_events coordinates are shifted by press_units.
+  const merge = (t) => {
+    const pu = Number(t.press_units != null ? t.press_units : 250);
+    const press = (t.press_events || []).map((e) => ({ ...e }));
+    const run = (t.run_events || []).map((e) => ({ ...e, u: Number(e.u) + pu }));
+    return press.concat(run).sort((x, y) => (x.u || 0) - (y.u || 0));
+  };
+  cmpEventStream('$.events', merge(a), merge(b));
+} else {
+  walk(a, b, '$');
+}
+
 if (!diffs.length) { console.log('MATCH', expectedPath, '==', actualPath); process.exit(0); }
 console.log(`DIFF ${diffs.length > maxOut ? maxOut + '+' : diffs.length} difference(s):`);
 for (const d of diffs.slice(0, maxOut)) console.log('  ' + d);
