@@ -3,7 +3,7 @@
 Every item gets a base module + function name and a parity scenario before it is considered done.
 Addresses are from the official 1.3.7 application image at `0x08002800` (see `td3-re/ghidra_out/`).
 
-**Progress:** complete on host + web + ARM build; `tools/parity.sh` is 46/46 MATCH. The
+**Progress:** complete on host + web + ARM build; `tools/parity.sh` is 47/47 MATCH. The
 clean-room port consolidates the UI/sequencer/storage/track/LED state machine in `base/app/td3.c`
 (with `knobs.c`, `pitch.c`, `usb.c`, `boot.c`); device HAL is `base/device/gd32*.c`; the status
 column below is the original slice-plan mapping and all rows are implemented (`done`).
@@ -98,7 +98,7 @@ slice 5 below.
   CH and ACCENT/SLIDE; SYNC shows selectors 1..8 with source/rate flashing (page LED blink timing
   approximated; settings traces mask LED events like edit traces). Traces: `settings_channel`
   (51/51 non-LED events exact incl. MIDI channel-15 notes/offs and EEPROM bytes),
-  `settings_sync_select` (`0x308A/B` writes, EEPROM-exact),  `settings_sync` (46/46 non-LED events
+  `settings_sync_select` (`0x308A/B` writes, EEPROM-exact),  `settings_sync` (47/47 non-LED events
   exact: sync page timeout close then pattern playback + EEPROM restored).
 
 - slice 7 (DIN MIDI IN / external sync): stock uses USART0 RX into a 300-byte circular DMA ring at
@@ -411,6 +411,7 @@ pattern-LED blink) are dropped by the differ; CV tolerance is 0 on both extended
 - Analog pitch CV factory-calibration float path and board-variant CC74 cutoff PWM.
 - Exact vendor random-pattern seed entropy on real hardware (host uses deterministic seed).
 - Physical-board validation/calibration: see `docs/DEVICE_BRINGUP.md`.
+- Manual check: PITCH-held transpose during PATTERN PLAY is implemented and covered by `play_transpose`.
 - RAND shortcut (CLEAR+START/STOP in PATTERN WRITE) implemented in `base/app/td3.c`
   (`randomize_pattern`), smoke-tested by `tools/rand_smoke.mjs`.
 - Remaining LED masks on `midi_*`/`usb_*`/`service_tuning`/`settings_sync_select` traces are

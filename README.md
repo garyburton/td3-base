@@ -30,7 +30,7 @@ from the stock 1.3.7 firmware via `tools/parity.sh`:
 - `settings_channel` + `settings_sync` + `settings_sync_select`: settings block (`0x3080` magic
   + channels/source/rate), FUNCTION+CH MIDI out/in channel pages, BACK+WRITE/NEXT sync page,
   EEPROM byte writes, timeout close, channel-routed MIDI OUT note statuses. `settings_channel`:
-  51/51 non-LED event values exact, EEPROM byte-exact; `settings_sync` 46/46 non-LED events
+  51/51 non-LED event values exact, EEPROM byte-exact; `settings_sync` 47/47 non-LED events
   exact (sync page timeout close then pattern playback, EEPROM restored); `settings_sync_select`
   EEPROM byte-exact (`0x308A=3`, `0x308B=2`). LED page blink timing is now exact/unmasked
   for `settings_channel` and `settings_sync`; `settings_sync_select` keeps its LED mask.
@@ -141,7 +141,7 @@ from the stock 1.3.7 firmware via `tools/parity.sh`:
   FUNCTION page, CLEAR reset, STOP post-blink, track advance/section publish and section-B timing
   all match stock; both unmasked.
 
-Status: **slices 1–48 done**; parity is **46/46 MATCH** (40 golden traces + `boot_init` + web
+Status: **slices 1–48 done**; parity is **47/47 MATCH** (40 golden traces + `boot_init` + web
 WASM smoke + browser engine smoke + ARM firmware smoke + SysEx round-trip). Boot/EEPROM init,
 web/WASM + board-compatible engine adapter, the live `/emu/` switch, GD32 Δ HAL, ARM firmware
 build, SysTick/ADC/I2C/USB device HAL, ARM smoke, `.syx` packaging and hardware bring-up docs are

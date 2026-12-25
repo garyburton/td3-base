@@ -1770,7 +1770,7 @@ static void ui_press(td3_t *t, uint8_t id)
         if (t->mode == TD3_MODE_PATTERN_WRITE) {
             if (t->ui == TD3_UI_PITCH) { t->note_index = 0; t->edit_insert = 0; }
             else { t->ui = TD3_UI_PITCH; t->note_index = 0; t->edit_insert = 0; publish_led(t); }
-        } else if (t->mode == TD3_MODE_TRACK_WRITE && t->seq.active) {
+        } else if (t->seq.active && (t->mode == TD3_MODE_TRACK_WRITE || t->mode >= TD3_MODE_PATTERN_PLAY)) {
             t->transpose_mod = 1; /* PITCH held: keyboard keys set transpose */
             publish_led(t);
         }
@@ -1850,12 +1850,12 @@ static void ui_press(td3_t *t, uint8_t id)
             }
             return;
         }
-        if (t->mode < TD3_MODE_PATTERN_PLAY && t->transpose_mod &&
-            id >= TD3_KEY_KB_FIRST && id <= 16) {
+        if (t->transpose_mod && id >= TD3_KEY_KB_FIRST && id <= 16 &&
+            (t->mode < TD3_MODE_PATTERN_PLAY || (t->seq.active && t->mode >= TD3_MODE_PATTERN_PLAY))) {
             int semi = td3_key_to_semitone(id);
             if (semi >= 0) {
                 t->transpose_global = (uint8_t)semi; /* FUN_08004e44 else branch */
-                t->track_pending = 1;
+                if (t->mode < TD3_MODE_PATTERN_PLAY) t->track_pending = 1;
                 publish_led(t);
             }
             return;

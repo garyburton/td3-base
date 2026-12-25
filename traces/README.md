@@ -63,6 +63,7 @@ pattern's LED) and are masked out by `tools/trace_diff.mjs`; all other bits must
 | `midi_pitch.json` | PITCH-mode MIDI note entry: `0xb0` sentinel for notes ≥0x30, velocity accent, live CV; save + playback; 68/68 events, EEPROM exact |
 | `edit_pitch.script`, `edit_ops.script`, `track_*.script`, `settings_*.script` | key/adc scripts shared by `emu/record_edit.mjs` and `tests/edit_run.c` |
 | `play_long.phases`, `play_up.phases`, `edit_*.phases`, `track_*.phases`, `settings_*.phases` | trace config for the runner: phase hints plus scenario/eeprom/script/mask/tolerances |
+| `play_transpose.json` | PITCH MODE + key held during PATTERN PLAY; transposition applies at pattern loop restart (MIDI/CV exact) |
 | `boot_eeprom.bin/.json` | EEPROM contents after blank-EEPROM boot (defaults + 64 patterns) |
 | `eeprom_panel.bin`, `eeprom_play.bin`, `eeprom_long.bin`, `eeprom_up.bin` | EEPROM after each scenario |
 | `track_fixture.bin` | EEPROM fixture for track traces (blocks 1/2/3/11 + track 0 = 5 entries) |
