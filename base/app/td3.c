@@ -117,6 +117,9 @@ static void publish_led(td3_t *t)
         w |= TD3_LED_NORMAL;
         w |= (t->section == TD3_SECTION_A) ? TD3_LED_ACCENT : TD3_LED_SLIDE;
         if (t->mode == TD3_MODE_PATTERN_WRITE || t->mode == TD3_MODE_PATTERN_PLAY) {
+            static const uint8_t pk[8] = { 4, 6, 8, 9, 11, 13, 15, 16 };
+            for (unsigned i = 0; i < 8; i++)
+                if (t->key_down[pk[i]]) t->seq.blink_bit = 1; /* key scan seeds slot LED */
             if (t->seq.blink_bit) w |= pattern_slot_led(t->pattern_slot); /* flashes with the beat */
             if (t->seq.active) w |= TD3_LED_START;
         }
@@ -1663,7 +1666,7 @@ static void ui_press(td3_t *t, uint8_t id)
     case TD3_KEY_PITCH_MODE:
         if (t->mode == TD3_MODE_PATTERN_WRITE) {
             if (t->ui == TD3_UI_PITCH) { t->note_index = 0; t->edit_insert = 0; }
-            else { t->ui = TD3_UI_PITCH; t->note_index = 0; t->edit_insert = 0; publish_led(t); }
+            else { t->seq.blink_bit = 0; t->ui = TD3_UI_PITCH; t->note_index = 0; t->edit_insert = 0; publish_led(t); }
         } else if (t->mode == TD3_MODE_TRACK_WRITE && t->seq.active) {
             t->transpose_mod = 1; /* PITCH held: keyboard keys set transpose */
         }
@@ -1671,11 +1674,11 @@ static void ui_press(td3_t *t, uint8_t id)
     case TD3_KEY_TIME_MODE:
         if (t->mode == TD3_MODE_PATTERN_WRITE) {
             if (t->ui == TD3_UI_TIME) t->step_index = 0;
-            else { t->ui = TD3_UI_TIME; t->step_index = 0; publish_led(t); }
+            else { t->seq.blink_bit = 0; t->ui = TD3_UI_TIME; t->step_index = 0; publish_led(t); }
         }
         return;
     case TD3_KEY_FUNCTION:
-        if (t->ui != TD3_UI_NORMAL) { t->ui = TD3_UI_NORMAL; publish_led(t); }
+        if (t->ui != TD3_UI_NORMAL) { t->seq.blink_bit = 0; t->ui = TD3_UI_NORMAL; publish_led(t); }
         else publish_led(t); /* FUNCTION page LEDs */
         return;
     case TD3_KEY_ACCENT:

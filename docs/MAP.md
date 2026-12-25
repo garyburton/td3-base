@@ -307,6 +307,11 @@ slice 5 below.
   0x400. Trace `led_pitch` (PITCH entry, C/D/F held, exit; TIME entry/exit) unmasked matches
   all 35 events exactly.
 
+- slice 22 (LED slot seeding/retention): pressing a white pattern-select key in normal mode
+  seeds `seq.blink_bit=1` so the selected slot LED stays lit after release (`0x10004b` for
+  slot 1); entering PITCH/TIME or returning via FUNCTION resets the blink bit. Trace `led_slot`
+  (key 6 hold/release, PITCH entry, C note) unmasked matches all 13 events exactly.
+
 Trace method notes: golden traces from a mid-run snapshot carry the stock's tick phases.
 `play_long.phases` / `play_up.phases` supply the port's scan-tick and TIMER14 phase alignment
 (`scan_phase_cycles` is a within-bin hint, calibrated so glide samples match; `timer14_phase_cycles`

@@ -1,0 +1,86 @@
+{
+  "format": "td3-base golden trace v1",
+  "scenario": "led_slot",
+  "description": "Mode/edit-command trace: pattern editing, saving and storage operations",
+  "units_per_ms": 2,
+  "led_flash_mask": "0x0",
+  "time_tolerance": 64,
+  "led_time_tolerance": 64,
+  "cv_value_tolerance": 0,
+  "script": "led_slot.script",
+  "timer14_period": 16800,
+  "timer14_phase_cycles": 0,
+  "scan_phase_cycles": 0,
+  "unit_cycles": 84000,
+  "initial": {
+    "led": "0x4b",
+    "cv": "0x20cf",
+    "gate": 0,
+    "accent": 0,
+    "slide": 0,
+    "eeprom": "a46f3e02d87f48333b7955ea0f666ced51e492b0481bb79e2816801014c9aa9f"
+  },
+  "events": [
+    {
+      "u": 64,
+      "led": "0x10004b"
+    },
+    {
+      "u": 264,
+      "led": "0x13"
+    },
+    {
+      "u": 414,
+      "cv": "0x17e8"
+    },
+    {
+      "u": 414,
+      "gate": 1
+    },
+    {
+      "u": 414,
+      "midi": "90"
+    },
+    {
+      "u": 414,
+      "midi": "24"
+    },
+    {
+      "u": 414,
+      "midi": "50"
+    },
+    {
+      "u": 424,
+      "led": "0x400013"
+    },
+    {
+      "u": 504,
+      "gate": 0
+    },
+    {
+      "u": 504,
+      "led": "0x13"
+    },
+    {
+      "u": 504,
+      "midi": "80"
+    },
+    {
+      "u": 504,
+      "midi": "24"
+    },
+    {
+      "u": 504,
+      "midi": "40"
+    }
+  ],
+  "final": {
+    "led": "0x13",
+    "cv": "0x17e8",
+    "gate": 0,
+    "accent": 0,
+    "slide": 0,
+    "eeprom": "a46f3e02d87f48333b7955ea0f666ced51e492b0481bb79e2816801014c9aa9f"
+  },
+  "eeprom": "eeprom_led_slot.bin"
+}

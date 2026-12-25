@@ -1,0 +1,9 @@
+# led_slot: unmasked slot LED seeding/retention and PITCH entry/exit reset.
+init 1527 0x400 0x200
+wait 40
+key 6 100 60
+wait 40
+key 2 100 60
+key 4 100 60
+key 2 100 60
+wait 60
