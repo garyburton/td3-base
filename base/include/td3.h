@@ -228,6 +228,15 @@ typedef struct td3 {
     uint8_t usb_alt;                  /* GET/SET_INTERFACE alt setting */
     uint8_t usb_stalled;              /* EP0 STALL response state */
     uint8_t usb_stall;                /* EP0 STALL latch bits: 1 IN, 2 OUT (0x200000 in DIEPCTL0/DOEPCTL0) */
+    /* Power-on service modes (FUNCTION+6 tuning tone, FUNCTION+COPY panel test). */
+    uint8_t service_mode;             /* 0 none, 1 tuning, 2 panel test */
+    uint8_t service_seen[TD3_KEY_COUNT];
+    uint32_t service_led;             /* panel: internal full LED word (stock 0x20000398) */
+    uint8_t service_power_count;      /* panel cVar12 countdown */
+    uint8_t service_tempo_low, service_tempo_high;
+    uint8_t service_group_seen;       /* bitmask of 7 GROUP bands seen */
+    uint8_t service_mode_seen;        /* bitmask of 4 MODE bands seen */
+    int16_t service_adc_last[3];      /* FUN_08002d60 change-detector last values */
     uint8_t usb_rx_raw[256];          /* raw MIDI bytes accumulated from USB-MIDI packets */
     uint16_t usb_rx_raw_len;
     uint8_t usb_din_pending[256];     /* raw SysEx owed to DIN OUT after handler delay */
@@ -259,6 +268,7 @@ void td3_usb_attach(td3_t *t);                                /* host has config
 void td3_usb_midi_rx(td3_t *t, const uint8_t *packets, uint32_t n); /* USB-MIDI event packets */
 uint32_t td3_usb_control(td3_t *t, const uint8_t setup[8]);   /* EP0 standard request */
 void td3_usb_enum(td3_t *t);                                  /* scripted host enumeration */
+void td3_service_start(td3_t *t, uint8_t mode);               /* 1 = tuning tone, 2 = panel test */
 void td3_run_cycles(td3_t *t, uint64_t cycles);
 
 #endif /* TD3_H */

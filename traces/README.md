@@ -31,6 +31,7 @@ pattern's LED) and are masked out by `tools/trace_diff.mjs`; all other bits must
 | `usb_stall.json` | invalid GET_DESCRIPTOR type 4 stalls EP0 both ways; stall latch persists while GET_INTERFACE replies and vendor/SET_DESCRIPTOR are ignored |
 | `usb_stall_in.json` | reserved IN request stalls IN only (1), then class request to interface 2 ORs both stalls (3); endpoint-recipient request ignored |
 | `usb_stall_out.json` | reserved OUT request stalls OUT only (2), then SET_INTERFACE alt1 ORs both (3); class request interface 0 accepted |
+| `service_panel.json` | cold-boot FUNCTION+COPY panel test: key LED clear-on-release plus TEMPO/GROUP/MODE sweep POWER blink countdown; 15 events exact |
 | `track_write.json` | scripted TRACK WRITE: track entry append (WRITE/NEXT), transpose/position, DEL/INS with EEPROM rewrite, playback/stop; 293 events, EEPROM byte-exact |
 | `track_play.json` | scripted TRACK PLAY: 5-entry track chaining (slide/glide, ties, transpositions, track wrap), START/STOP; 642 events, EEPROM byte-exact |
 | `settings_channel.json` | scripted FUNCTION+CH channel pages: out channel 12 -> 15, in channel 17 (omni), EEPROM `0x3081/0x3082`, playback with MIDI OUT on channel 15 and STOP CC123 on channel 1; 51/51 non-LED events exact, EEPROM byte-exact (LED masked) |

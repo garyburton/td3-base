@@ -14,7 +14,7 @@ for name in play_long play_up; do
     node "$ROOT/tools/trace_diff.mjs" "$ROOT/traces/$name.json" "$ROOT/build/$name.json" || status=1
   fi
 done
-for name in edit_pitch edit_ops tap_write track_write track_play settings_channel settings_sync settings_sync_select midi_notes midi_sysex midi_sync midi_key_start midi_cc midi_pitch usb_notes usb_sysex usb_pattern usb_enum usb_ep usb_ep2 usb_ep3 usb_ctrl usb_stall usb_stall_in usb_stall_out; do
+for name in edit_pitch edit_ops tap_write track_write track_play settings_channel settings_sync settings_sync_select midi_notes midi_sysex midi_sync midi_key_start midi_cc midi_pitch usb_notes usb_sysex usb_pattern usb_enum usb_ep usb_ep2 usb_ep3 usb_ctrl usb_stall usb_stall_in usb_stall_out service_panel; do
   if [ -f "$ROOT/traces/$name.json" ]; then
     "$ROOT/build/edit_run" "$ROOT/traces/boot_eeprom.bin" "$ROOT/traces/$name.script" "$ROOT/build/$name.json" "$ROOT/traces/$name.phases"
     node "$ROOT/tools/trace_diff.mjs" "$ROOT/traces/$name.json" "$ROOT/build/$name.json" || status=1

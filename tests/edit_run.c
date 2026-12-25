@@ -120,7 +120,7 @@ int main(int argc, char **argv)
     fclose(f);
 
     act_t acts[MAX_ACT];
-    int n_act = 0, init_ch[3] = { -1, -1, -1 };
+    int n_act = 0, init_ch[3] = { -1, -1, -1 }, service_mode = 0;
     char ee_file[128] = "";
     f = fopen(argv[2], "r");
     if (!f) { perror("script"); return 2; }
@@ -149,6 +149,14 @@ int main(int argc, char **argv)
                 q = endp;
             }
             if (n_act < MAX_ACT) acts[n_act++] = a;
+            continue;
+        }
+        if (!strcmp(op, "service")) {
+            char nm[16] = "";
+            if (sscanf(p, "%*s %15s", nm) == 1) {
+                if (!strcmp(nm, "tuning")) service_mode = 1;
+                else if (!strcmp(nm, "panel")) service_mode = 2;
+            }
             continue;
         }
         if (!strcmp(op, "usbcfg")) {
@@ -220,6 +228,7 @@ int main(int argc, char **argv)
     if (init_ch[0] >= 0) td3_set_adc(&g_t, 0, (uint32_t)init_ch[0]);
     if (init_ch[1] >= 0) td3_set_adc(&g_t, 1, (uint32_t)init_ch[1]);
     if (init_ch[2] >= 0) td3_set_adc(&g_t, 2, (uint32_t)init_ch[2]);
+    if (service_mode) td3_service_start(&g_t, (uint8_t)service_mode);
     for (int i = 0; i < 150; i++) td3_run_cycles(&g_t, UNIT_CYCLES);
 
     uint64_t t0 = g_t.now;

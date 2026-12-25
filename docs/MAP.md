@@ -260,6 +260,16 @@ slice 5 below.
   gains `stall` events. Traces: `usb_stall` (both + persistent latch + replies/vendor NOPs),
   `usb_stall_in` (1 then 3), `usb_stall_out` (2 then 3) — all transitions exact at u20/u40.
 
+- slice 16 (power-on service panel test): boot key check in `FUN_080075A0` reads key 3
+  (FUNCTION) plus key 13 (6) -> `FUN_080097A4` tuning tone, or key 12 (COPY) -> `FUN_08004424`
+  panel test. Panel test sets internal LED word 0xFFFFFF, outputs old word via `FUN_08006008`
+  (observable 23-bit 0x7FFFFF), keeps a held key's mask lit and clears it on the next scan
+  after release; TEMPO low (<0x1E) then high (>=0xFE2), all 7 GROUP bands and all 4 MODE bands
+  set countdown cVar12 (0x0F, or 5 when all buttons seen) clearing POWER bits 0-1 for that many
+  scans. Port adds `service_mode/service_led/service_seen/power_count/tempo/group/mode` state and
+  a `service panel` trace directive; cold-boot stock recorder enters via held FUNCTION+COPY.
+  Trace `service_panel` (15 events, 1570 units) matches exactly.
+
 Trace method notes: golden traces from a mid-run snapshot carry the stock's tick phases.
 `play_long.phases` / `play_up.phases` supply the port's scan-tick and TIMER14 phase alignment
 (`scan_phase_cycles` is a within-bin hint, calibrated so glide samples match; `timer14_phase_cycles`

@@ -1962,6 +1962,109 @@ static void key_scan(td3_t *t)
     }
 }
 
+/* ---------------------------------------------------- power-on service modes */
+
+static const uint32_t service_key_mask[TD3_KEY_COUNT] = {
+    0x1u, 0x4u, 0x10u, 0x8u, 0x400000u, 0x200000u, 0x100000u, 0x80000u,
+    0x40000u, 0x20000u, 0x10000u, 0x8000u, 0x4000u, 0x2000u, 0x1000u, 0x800u,
+    0x400u, 0x200u, 0x100u, 0x40u, 0x80u, 0x20u, 0x2u, 0x3u
+};
+
+static int service_adc_changed(td3_t *t, int ch, uint16_t thr)
+{
+    int16_t v = (int16_t)(t->adc[ch] & 0xffffu);
+    int16_t last = t->service_adc_last[ch];
+    int diff = (v >= last) ? (v - last) : (last - v);
+    if (diff <= (int)thr) return 0;
+    t->service_adc_last[ch] = v;
+    return 1;
+}
+
+/* FUN_08004424 panel test: all LEDs lit; each pressed key's LED clears after release;
+ * TEMPO low+high, all 7 GROUP bands and all 4 MODE bands trigger the POWER off blink. */
+static void service_panel_tick(td3_t *t)
+{
+    uint32_t out = t->service_led & 0x7fffffu;
+    if (t->led != out) { t->led = out; if (t->io.led) t->io.led(t->io.ctx, out); }
+
+    for (uint8_t i = 0; i < TD3_KEY_COUNT; i++)
+        if (t->service_seen[i]) t->service_led &= ~service_key_mask[i];
+
+    int pressed = -1;
+    for (uint8_t i = 0; i < TD3_KEY_COUNT; i++) {
+        if (t->key_down[i]) {
+            if (pressed >= 0) { pressed = 0xfe; break; }
+            pressed = (int)i;
+        }
+    }
+    int all_seen = 1;
+    for (uint8_t i = 0; i < TD3_KEY_COUNT; i++)
+        if (!t->service_seen[i]) { all_seen = 0; break; }
+    if (pressed >= 0 && pressed < (int)TD3_KEY_COUNT) {
+        t->service_led |= service_key_mask[pressed];
+        t->service_seen[pressed] = 1;
+    }
+
+    uint8_t trig = 0;
+    if (all_seen && pressed >= 0 && pressed < (int)TD3_KEY_COUNT) trig = 5;
+
+    if (service_adc_changed(t, 0, 0x19)) {
+        uint16_t v = (uint16_t)t->adc[0];
+        if (v < 0xfe2u) {
+            if (v < 0x1eu) t->service_tempo_low = 1;
+            if (t->service_tempo_high && t->service_tempo_low) trig = 0x0f;
+        } else t->service_tempo_high = 1;
+    }
+    if (service_adc_changed(t, 1, 0x1e)) {
+        uint16_t v = (uint16_t)t->adc[1];
+        uint8_t b = 6;
+        if (v < 0x300u) b = 0;
+        else if (v < 0x500u) b = 1;
+        else if (v < 0x6ffu) b = 2;
+        else if (v < 0x8feu) b = 3;
+        else if (v < 0xafdu) b = 4;
+        else if (v < 0xcfcu) b = 5;
+        t->service_group_seen |= (uint8_t)(1u << b);
+        if (t->service_group_seen == 0x7fu) trig = 0x0f;
+    }
+    if (service_adc_changed(t, 2, 0x32)) {
+        uint16_t v = (uint16_t)t->adc[2];
+        uint8_t b = 3;
+        if (v < 0x4a0u) b = 0;
+        else if (v < 0x7a0u) b = 1;
+        else if (v < 0xb00u) b = 2;
+        t->service_mode_seen |= (uint8_t)(1u << b);
+        if (t->service_mode_seen == 0x0fu) trig = 0x0f;
+    }
+    if (trig) t->service_power_count = trig;
+    if (t->service_power_count) {
+        t->service_power_count--;
+        t->service_led &= ~3u;
+    }
+}
+
+static void service_tick(td3_t *t)
+{
+    if (t->service_mode == 2u) service_panel_tick(t);
+}
+
+void td3_service_start(td3_t *t, uint8_t mode)
+{
+    t->service_mode = mode;
+    memset(t->service_seen, 0, sizeof t->service_seen);
+    if (mode == 2u) {
+        t->service_led = 0xffffffu;
+        t->service_power_count = 0;
+        t->service_tempo_low = t->service_tempo_high = 0;
+        t->service_group_seen = t->service_mode_seen = 0;
+        for (int i = 0; i < 3; i++) t->service_adc_last[i] = (int16_t)(t->adc[i] & 0xffffu);
+        t->led = 0x7fffffu;
+        if (t->io.led) t->io.led(t->io.ctx, t->led);
+        t->cv = TD3_CV_IDLE; publish_cv(t, t->cv);
+        t->gate = 0; publish_gate(t);
+    }
+}
+
 void td3_run_cycles(td3_t *t, uint64_t cycles)
 {
     uint64_t end = t->now + cycles;
@@ -1994,9 +2097,13 @@ void td3_run_cycles(td3_t *t, uint64_t cycles)
         }
         if (t->next_scan && t->next_scan <= t->now) {
             t->next_scan += TD3_SCAN_CYCLES;
-            key_scan(t);
-            seq_legato_complete(t);
-            drain_clock(t);
+            if (t->service_mode) {
+                service_tick(t);
+            } else {
+                key_scan(t);
+                seq_legato_complete(t);
+                drain_clock(t);
+            }
             continue;
         }
         if (t->seq.next_tick13 && t->seq.next_tick13 <= t->now) {
