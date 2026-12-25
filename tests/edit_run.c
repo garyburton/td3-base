@@ -228,8 +228,9 @@ int main(int argc, char **argv)
     if (init_ch[0] >= 0) td3_set_adc(&g_t, 0, (uint32_t)init_ch[0]);
     if (init_ch[1] >= 0) td3_set_adc(&g_t, 1, (uint32_t)init_ch[1]);
     if (init_ch[2] >= 0) td3_set_adc(&g_t, 2, (uint32_t)init_ch[2]);
-    if (service_mode) td3_service_start(&g_t, (uint8_t)service_mode);
+    if (service_mode == 2) td3_service_start(&g_t, (uint8_t)service_mode);
     for (int i = 0; i < 150; i++) td3_run_cycles(&g_t, UNIT_CYCLES);
+    if (service_mode == 1) td3_service_start(&g_t, (uint8_t)service_mode);
 
     uint64_t t0 = g_t.now;
     if (scan_phase >= 0) g_t.next_scan = t0 + (uint64_t)scan_phase;

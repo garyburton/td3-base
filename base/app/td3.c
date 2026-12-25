@@ -2043,15 +2043,98 @@ static void service_panel_tick(td3_t *t)
     }
 }
 
+static void service_tuning_tick(td3_t *t)
+{
+    uint32_t out = t->service_led & 0x7fffffu;
+    if (t->led != out) { t->led = out; if (t->io.led) t->io.led(t->io.ctx, out); }
+    if (t->service_delay) {
+        if (--t->service_delay == 0) {
+            t->gate = 1; publish_gate(t);
+            t->service_led = (t->service_led & ~0x40u) | 0x20u;
+        }
+        for (uint8_t i = 0; i < TD3_KEY_COUNT; i++)
+            if (!t->key_down[i]) t->service_latch[i] = 0;
+        return;
+    }
+    uint8_t edges = 0;
+    for (uint8_t i = 0; i < TD3_KEY_COUNT; i++) {
+        if (t->key_down[i]) {
+            if (t->service_latch[i] == 0) t->service_latch[i] = 1;
+            else if (t->service_latch[i] == 1) { t->service_latch[i] = 2; t->service_seen[i] = 1; edges = 1; }
+        } else t->service_latch[i] = 0;
+    }
+    t->service_i++;
+    if (edges) {
+        if (t->service_seen[13]) {
+            t->service_led &= ~0x300u;
+            publish_cv(t, td3_note_to_cv(0x21));
+        }
+        if (t->service_seen[17]) {
+            publish_cv(t, td3_note_to_cv(0x15));
+            t->service_led = (t->service_led & ~0x100u) | 0x200u;
+        }
+        if (t->service_seen[18]) {
+            publish_cv(t, td3_note_to_cv(0x2d));
+            t->service_led = (t->service_led & ~0x200u) | 0x100u;
+        }
+        if (t->service_seen[19]) {
+            t->service_steady = 0;
+            t->service_repeat ^= 1u;
+            t->service_i = 0;
+        }
+        if (t->service_seen[21]) {
+            t->gate = 0; publish_gate(t);
+            publish_cv(t, td3_note_to_cv(0x21));
+            t->service_repeat = 0;
+            t->service_led &= ~0x300u;
+            t->service_steady = 1;
+            t->service_delay = 5; /* FUN_080034d8(0x1e): ~22.5 ms steady-tone delay */
+        }
+        for (uint8_t i = 0; i < TD3_KEY_COUNT; i++)
+            if (t->service_seen[i]) t->service_seen[i] = 0;
+    }
+    if (t->service_delay) {
+        for (uint8_t i = 0; i < TD3_KEY_COUNT; i++)
+            if (!t->key_down[i]) t->service_latch[i] = 0;
+        return;
+    }
+    if (t->service_steady) {
+        t->service_led = (t->service_led & ~0x40u) | 0x20u;
+    } else if (t->service_repeat) {
+        if (t->service_i == 4) { t->gate = 0; publish_gate(t); }
+        else if (t->service_i == 9) { t->gate = 1; publish_gate(t); t->service_i = 0; }
+        t->service_led |= 0x40u;
+        t->service_led &= ~0x20u;
+    } else {
+        t->gate = 0; publish_gate(t);
+        t->service_i = 0;
+        t->service_led &= ~0x40u;
+        t->service_led &= ~0x20u;
+    }
+}
+
 static void service_tick(td3_t *t)
 {
-    if (t->service_mode == 2u) service_panel_tick(t);
+    if (t->service_mode == 1u) service_tuning_tick(t);
+    else if (t->service_mode == 2u) service_panel_tick(t);
 }
 
 void td3_service_start(td3_t *t, uint8_t mode)
 {
     t->service_mode = mode;
     memset(t->service_seen, 0, sizeof t->service_seen);
+    memset(t->service_latch, 0, sizeof t->service_latch);
+    t->service_i = t->service_delay = 0;
+    if (mode == 1u) {
+        t->service_repeat = 1; t->service_steady = 0;
+        t->service_i = 3; /* trace starts mid A-repeat cycle (first tick lands in gate-off phase) */
+        t->service_led = 0x2041u;
+        t->led = 0x2041u; if (t->io.led) t->io.led(t->io.ctx, t->led);
+        t->cv = TD3_CV_IDLE;
+        publish_cv(t, td3_note_to_cv(0x21));
+        t->gate = 0; publish_gate(t);
+        t->gate = 1; publish_gate(t);
+    }
     if (mode == 2u) {
         t->service_led = 0xffffffu;
         t->service_power_count = 0;

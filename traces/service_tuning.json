@@ -1,0 +1,122 @@
+{
+  "format": "td3-base golden trace v1",
+  "scenario": "service_tuning",
+  "description": "Mode/edit-command trace: pattern editing, saving and storage operations",
+  "units_per_ms": 2,
+  "led_flash_mask": "0xffffff",
+  "time_tolerance": 64,
+  "led_time_tolerance": 64,
+  "cv_value_tolerance": 0,
+  "script": "service_tuning.script",
+  "timer14_period": 16800,
+  "timer14_phase_cycles": 0,
+  "scan_phase_cycles": 588000,
+  "unit_cycles": 84000,
+  "initial": {
+    "led": "0x2041",
+    "cv": "0x20df",
+    "gate": 1,
+    "accent": 0,
+    "slide": 0,
+    "eeprom": "a46f3e02d87f48333b7955ea0f666ced51e492b0481bb79e2816801014c9aa9f"
+  },
+  "events": [
+    {
+      "u": 7,
+      "gate": 0
+    },
+    {
+      "u": 57,
+      "cv": "0x14eb"
+    },
+    {
+      "u": 57,
+      "gate": 1
+    },
+    {
+      "u": 67,
+      "led": "0x2241"
+    },
+    {
+      "u": 97,
+      "gate": 0
+    },
+    {
+      "u": 147,
+      "gate": 1
+    },
+    {
+      "u": 187,
+      "gate": 0
+    },
+    {
+      "u": 217,
+      "cv": "0x2cd3"
+    },
+    {
+      "u": 227,
+      "led": "0x2141"
+    },
+    {
+      "u": 237,
+      "gate": 1
+    },
+    {
+      "u": 277,
+      "gate": 0
+    },
+    {
+      "u": 327,
+      "gate": 1
+    },
+    {
+      "u": 367,
+      "gate": 0
+    },
+    {
+      "u": 377,
+      "cv": "0x20df"
+    },
+    {
+      "u": 387,
+      "led": "0x2041"
+    },
+    {
+      "u": 417,
+      "gate": 1
+    },
+    {
+      "u": 457,
+      "gate": 0
+    },
+    {
+      "u": 507,
+      "gate": 1
+    },
+    {
+      "u": 537,
+      "gate": 0
+    },
+    {
+      "u": 547,
+      "led": "0x2001"
+    },
+    {
+      "u": 742,
+      "gate": 1
+    },
+    {
+      "u": 749,
+      "led": "0x2021"
+    }
+  ],
+  "final": {
+    "led": "0x2021",
+    "cv": "0x20df",
+    "gate": 1,
+    "accent": 0,
+    "slide": 0,
+    "eeprom": "a46f3e02d87f48333b7955ea0f666ced51e492b0481bb79e2816801014c9aa9f"
+  },
+  "eeprom": "eeprom_service_tuning.bin"
+}

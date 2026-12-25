@@ -1,0 +1,12 @@
+# service_tuning: power-on FUNCTION+6 tuning tone. A repeats; UP/DOWN octave,
+# 6 returns to A, ACCENT toggles repeat, SLIDE steady note.
+service tuning
+eeprom boot_eeprom.bin
+init 1527 0x400 0x200
+wait 40
+key 17 80 80
+key 18 80 80
+key 13 80 80
+key 19 80 80
+key 21 80 80
+wait 100

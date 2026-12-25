@@ -231,6 +231,9 @@ typedef struct td3 {
     /* Power-on service modes (FUNCTION+6 tuning tone, FUNCTION+COPY panel test). */
     uint8_t service_mode;             /* 0 none, 1 tuning, 2 panel test */
     uint8_t service_seen[TD3_KEY_COUNT];
+    uint8_t service_i;                /* tuning repeat phase counter */
+    uint8_t service_repeat, service_steady, service_delay;
+    uint8_t service_latch[TD3_KEY_COUNT]; /* tuning press-edge latches */
     uint32_t service_led;             /* panel: internal full LED word (stock 0x20000398) */
     uint8_t service_power_count;      /* panel cVar12 countdown */
     uint8_t service_tempo_low, service_tempo_high;

@@ -270,6 +270,15 @@ slice 5 below.
   a `service panel` trace directive; cold-boot stock recorder enters via held FUNCTION+COPY.
   Trace `service_panel` (15 events, 1570 units) matches exactly.
 
+- slice 17 (power-on tuning tone): `FUN_080075A0` FUNCTION+6 enters `FUN_080097A4`. Sets LED
+  `|=0x2000`, CV note 0x21 (A, 0x20DF), gate on; 5 ms loop: A repeat period 9 iterations
+  (gate off at i=4, on/reset at9), LED word delayed one loop via `FUN_08006008(old)`; key 13
+  (6) resets to A, 17 DOWN note 0x15 + LED 0x200, 18 UP note 0x2D + LED 0x100, 19 ACCENT
+  toggles repeat + clears LED 0x40, 21 SLIDE gate-off, 5-tick (~22.5 ms) delay then steady A
+  with LED 0x20. Port adds `service_i/repeat/steady/delay/latch`, trace phase
+  `scan_phase_cycles 588000` (7-unit scan offset), double-scan key edge. `service_tuning`
+  (22 events, 940 units) matches exactly.
+
 Trace method notes: golden traces from a mid-run snapshot carry the stock's tick phases.
 `play_long.phases` / `play_up.phases` supply the port's scan-tick and TIMER14 phase alignment
 (`scan_phase_cycles` is a within-bin hint, calibrated so glide samples match; `timer14_phase_cycles`

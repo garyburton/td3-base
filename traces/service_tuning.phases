@@ -1,0 +1,9 @@
+scan_phase_cycles 588000
+timer14_phase_cycles 0
+scenario service_tuning
+script service_tuning.script
+eeprom_out eeprom_service_tuning.bin
+led_flash_mask 0xffffff
+time_tolerance 64
+led_time_tolerance 64
+cv_value_tolerance 0
