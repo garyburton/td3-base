@@ -302,6 +302,11 @@ slice 5 below.
   (`0x40004b`). Port publish_led now always includes the slot LED on FUNCTION page and seeds
   `seq.blink_bit=1`. 2 LED events (u64/u144 within tolerance) match exactly.
 
+- slice 21 (LED PITCH/TIME held-note LEDs): fix port's held keyboard LED table to the real white
+  keys 4,6,8,9,11,13,15,16 with masks 0x400000,0x100000,0x40000,0x20000,0x8000,0x2000,0x800,
+  0x400. Trace `led_pitch` (PITCH entry, C/D/F held, exit; TIME entry/exit) unmasked matches
+  all 35 events exactly.
+
 Trace method notes: golden traces from a mid-run snapshot carry the stock's tick phases.
 `play_long.phases` / `play_up.phases` supply the port's scan-tick and TIMER14 phase alignment
 (`scan_phase_cycles` is a within-bin hint, calibrated so glide samples match; `timer14_phase_cycles`

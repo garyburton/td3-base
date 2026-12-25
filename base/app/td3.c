@@ -96,12 +96,13 @@ static void publish_led(td3_t *t)
         w = settings_led(t);
     } else if (t->ui == TD3_UI_PITCH || t->ui == TD3_UI_TIME) {
         w |= (t->ui == TD3_UI_PITCH) ? TD3_LED_PITCH : TD3_LED_TIME;
-        /* Held keyboard keys light their note LEDs (keys 4,6,8,10,12,14,16) */
-        static const uint32_t kl[7] = {
-            0x400000u, 0x100000u, 0x40000u, 0x10000u, 0x4000u, 0x1000u, 0x400u
+        /* Held keyboard keys light their note LEDs (white keys C..C': 4,6,8,9,11,13,15,16) */
+        static const uint8_t kk[8] = { 4, 6, 8, 9, 11, 13, 15, 16 };
+        static const uint32_t kl[8] = {
+            0x400000u, 0x100000u, 0x40000u, 0x20000u, 0x8000u, 0x2000u, 0x800u, 0x400u
         };
-        for (unsigned i = 0; i < 7; i++) {
-            if (t->key_down[4 + 2 * i]) w |= kl[i];
+        for (unsigned i = 0; i < 8; i++) {
+            if (t->key_down[kk[i]]) w |= kl[i];
         }
     } else if (t->key_down[TD3_KEY_FUNCTION]) {
         /* FUNCTION page: all mode/section indicators lit (stock LED word 0x1db) plus
