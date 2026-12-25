@@ -274,7 +274,8 @@ function frame() {
 
 async function start() {
   try {
-    const useStock = new URLSearchParams(location.search).has("stock");
+    const qs = new URLSearchParams(location.search);
+    const useStock = qs.has("stock") || (window.TD3_DEFAULT_STOCK && !qs.has("base"));
     if (!useStock) {
       const { createEngine } = await import(new URL(assetBase + "td3-engine.js", location.href).href);
       board = await createEngine({
