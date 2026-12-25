@@ -61,14 +61,7 @@ static uint32_t settings_led(const td3_t *t)
 {
     uint32_t w = TD3_LED_POWER0 | TD3_LED_POWER1;
     if (t->settings_ui == TD3_SETTINGS_SYNC) {
-        w |= 0x56ac00u; /* selectors 1..8 all lit */
-        uint8_t src = (uint8_t)(t->settings[11] & 3u);
-        uint8_t rate = (uint8_t)(t->settings[10] & 3u);
-        /* Current source (1..4) and rate (5..8) LEDs flash; approx 250 ms half-period. */
-        if ((t->now / (TD3_SCAN_CYCLES * 50u)) & 1u) {
-            w &= ~digit_led((uint8_t)(src + 1u));
-            w &= ~digit_led((uint8_t)(rate + 5u));
-        }
+        w |= 0x56ac00u; /* selectors 1..8 all lit, steady */
         return w;
     }
     w |= 0x10000u; /* CH key 10 LED */
@@ -1972,7 +1965,14 @@ static void key_scan(td3_t *t)
             t->key_state[id] = 2;
         } else if (t->key_state[id] == 2) {
             t->key_state[id] = 4;
-            if (is_delayed_key(id) && !(id == TD3_KEY_WRITE_NEXT && t->seq.tap_mode)) {
+            /* BACK + WRITE/NEXT enter the sync page immediately on scan detection,
+             * bypassing the delayed-command hold timer. */
+            if ((id == TD3_KEY_BACK && t->key_down[TD3_KEY_WRITE_NEXT] && !t->key_fired[TD3_KEY_WRITE_NEXT]) ||
+                (id == TD3_KEY_WRITE_NEXT && t->key_down[TD3_KEY_BACK] && !t->key_fired[TD3_KEY_BACK])) {
+                t->key_fired[id] = 1;
+                t->key_fired[id == TD3_KEY_BACK ? TD3_KEY_WRITE_NEXT : TD3_KEY_BACK] = 1;
+                if (!t->seq.active) settings_open_sync(t);
+            } else if (is_delayed_key(id) && !(id == TD3_KEY_WRITE_NEXT && t->seq.tap_mode)) {
                 t->key_cd[id] = 14;
             } else if (!t->key_fired[id]) {
                 t->key_fired[id] = 1;

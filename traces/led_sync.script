@@ -1,0 +1,12 @@
+# led_sync: unmasked sync settings page LED composition.
+init 1527 0xe00 0x600
+wait 40
+down 22
+down 23
+wait 300
+up 22
+up 23
+wait 80
+key 6 80 60
+key 9 80 60
+wait 60

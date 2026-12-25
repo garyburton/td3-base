@@ -323,6 +323,12 @@ slice 5 below.
   `settings_is_digit_key` and defers digit handling to key release. Trace `led_settings`
   (4 events, 960 units, unmasked) matches exactly.
 
+- slice 25 (sync settings page LED): stock sync page LED word is steady `0x56ac03` (all 8
+  selectors + power bits), no timed flashing; BACK+WRITE/NEXT enter the page immediately on
+  scan detection (bypassing the 75 ms delayed-command hold), `settings_open_sync()` at state 4.
+  Port removes sync LED flashing and adds immediate combo open. Trace `led_sync` (1 event,
+  760 units, unmasked) matches exactly.
+
 Trace method notes: golden traces from a mid-run snapshot carry the stock's tick phases.
 `play_long.phases` / `play_up.phases` supply the port's scan-tick and TIMER14 phase alignment
 (`scan_phase_cycles` is a within-bin hint, calibrated so glide samples match; `timer14_phase_cycles`
