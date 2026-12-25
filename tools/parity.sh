@@ -23,4 +23,5 @@ done
 "$ROOT/build/boot_init" || status=1
 "$ROOT/build.sh" --web >/dev/null
 node "$ROOT/tools/web_smoke.mjs" || status=1
+node "$ROOT/tools/engine_smoke.mjs" || status=1
 exit $status
