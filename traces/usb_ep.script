@@ -1,0 +1,18 @@
+# usb_ep: USB MIDI notes and SysEx through real controller endpoints (EP2 OUT, EP1 IN)
+init 1527 0x400 0x600
+usbenum
+wait 20
+# Note On C4 velocity 100 (accent), packet on EP2 OUT
+uep 09 90 3c 64
+wait 60
+uep 08 80 3c 00
+wait 40
+# USB-only 1B source=MIDI request over EP2 OUT: ACK returned on EP1 IN
+uep 04 f0 00 20
+wait 1
+uep 04 32 00 01
+wait 1
+uep 04 0a 1b 01
+wait 1
+uep 05 f7 00 00
+wait 80

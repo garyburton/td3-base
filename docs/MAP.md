@@ -164,8 +164,25 @@ slice 5 below.
   but variant selection is not yet probed. Port adds `base/app/usb.c`: exact device/config/string
   tables, `td3_usb_control()` standard EP0 requests, `td3_usb_enum()` scripted host sequence.
   Trace `usb_enum` (187 bytes) event-exact; EP1 IN/EP2 OUT configured after SET_CONFIGURATION.
-  Remaining: USB device-endpoint MIDI through controller (EP2 OUT RX / EP1 IN TX), alternate
-  MO descriptor selection, USB realtime clock, NACK/error cases.
+  Remaining: alternate MO descriptor selection, USB realtime clock, NACK/error cases.
+
+- slice 10 (USB endpoint MIDI through controller): host OUT packets on EP2 are queued as
+  RX-FIFO descriptors (GRXSTSP `0x50000020` word = `(pktst<<17)|(len<<4)|ep`; pktst 2 OUT
+  data) with data words readable at `0x50001000`; `FUN_0800cde8` copies them via `FUN_0800c428`
+  into the core OUT buffer `core+ep*0x18+0xa4`/count `+0xac`. Then DOEPINT2 XFRC/`FUN_0800cfcc`
+  calls class callback `core+0x114` (`FUN_0800602c`), which pushes the received bytes into the
+  class MIDI ring via `FUN_0800aae8` (ring 0x20000724) and rearms EP2 OUT with `FUN_0800c7f0`
+  (buffer `0x200006a4`, 64 bytes). EP1 IN output uses the standard `FUN_0800c8b0`/`c610` path:
+  stock queues the USB-MIDI packet stream at `0x200006e4`, writes DIEPTSIZ1 `0x50000930` (length
+  in low 19 bits) and sets DIEPEMPMSK bit1; the model's TXFEMP hook lets `c610` fill FIFO1
+  (`0x50002000`), and host auto-drain reads the requested `xfersize` bytes, pushes them to
+  `usbTx`, then raises DIEPINT1 XFRC (`0x50000928`) + DAINT IN ep1. Script action `uep <4-byte
+  packet>` injects through EP2 OUT (port maps it to `td3_usb_midi_rx`). Test `usb_ep`: EP2 OUT
+  note-on/off (voice + DIN soft-thru) then `0x1B` request (4 packets) → ACK 16 bytes on EP1 IN
+  (`04 f0 00 20 04 32 00 01 04 0a 01 00 06 00 f7 00`) + raw SysEx echoed to DIN + EEPROM write;
+  trace 224/224 events exact (some event timestamps differ by ≤5 units, within tolerance).
+  Remaining: direct controller EP1 IN/EP2 OUT for the other USB-only requests, MO descriptor
+  selection, USB realtime clock/transport, invalid-request NACKs.
 
 Trace method notes: golden traces from a mid-run snapshot carry the stock's tick phases.
 `play_long.phases` / `play_up.phases` supply the port's scan-tick and TIMER14 phase alignment

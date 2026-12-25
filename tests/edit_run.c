@@ -133,7 +133,7 @@ int main(int argc, char **argv)
             continue;
         }
         act_t a; memset(&a, 0, sizeof a);
-        if (!strcmp(op, "rx") || !strcmp(op, "urx")) {
+        if (!strcmp(op, "rx") || !strcmp(op, "urx") || !strcmp(op, "uep")) {
             strcpy(a.op, op);
             char *q = p + strlen(op);
             while (*q) {
@@ -252,7 +252,7 @@ int main(int argc, char **argv)
             run_units((int)a->c);
         } else if (!strcmp(a->op, "rx")) {
             td3_midi_rx(&g_t, a->rx, a->nrx);
-        } else if (!strcmp(a->op, "urx")) {
+        } else if (!strcmp(a->op, "urx") || !strcmp(a->op, "uep")) {
             td3_usb_midi_rx(&g_t, a->rx, a->nrx);
         } else if (!strcmp(a->op, "usbcfg")) {
             td3_usb_attach(&g_t);

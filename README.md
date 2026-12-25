@@ -5,7 +5,7 @@ official 1.3.7 image) with **1:1 functional parity**, intended as the TD-3 equiv
 `fm1-base`: a reusable base layer that custom firmwares build on (as a git submodule) and that
 also compiles for the browser (WASM + AudioWorklet), like the fm1 web emulator.
 
-Status: **slices 1–9 done (host, parity)** — the C port reproduces all golden traces recorded
+Status: **slices 1–10 done (host, parity)** — the C port reproduces all golden traces recorded
 from the stock 1.3.7 firmware via `tools/parity.sh`:
 - `panel_pitch`: knob decoders, key→note mapping, pitch CV formula, PITCH/TIME/FUNCTION modes,
   octave modifiers, section A/B, LED composition (15/15 checkpoints).
@@ -51,10 +51,14 @@ from the stock 1.3.7 firmware via `tools/parity.sh`:
   IN/OUT completion, refresh of EP0 descriptors (device, config, strings 0–3), SET_ADDRESS and
   SET_CONFIGURATION (EP1 IN / EP2 OUT bulk 64 configured) plus GET_CONFIGURATION. Clean-room
   descriptors/EP0 standard-request handling in `base/app/usb.c`; 187/187 reply bytes exact.
+- `usb_ep`: USB MIDI through the real controller endpoints — host OUT packets on EP2 hit the
+  RX-FIFO handler/class callback/ring path (note on/off + DIN soft-thru), and the USB `0x1B`
+  request returns its 16-byte ACK packet stream on EP1 IN via FIFO fill/host drain; 224/224
+  events exact (`uep` script action in recorder/runner).
 
 Next slices: calibration/service modes, boot/EEPROM init slice, LED display refresh/page timing,
-tap write, USB device-endpoint MIDI through the controller (EP1 IN / EP2 OUT) + USB realtime
-transport, then device HAL (GD32 + web WASM/AudioWorklet).
+tap write, USB realtime clock/transport + invalid-request NACK details, then device HAL (GD32 +
+web WASM/AudioWorklet).
 
 ## Layout (planned, mirroring fm1-base)
 
