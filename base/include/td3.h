@@ -191,6 +191,7 @@ typedef struct td3 {
     uint8_t transpose_mod;            /* 0x20000380: PITCH held modifier (track write, active) */
     uint8_t append_start, append_end, append_section; /* 0x20000C00/C04/C08 */
     uint8_t pend_cur, pend_start, pend_end, pend_section; /* 0x20000BF8 staging selection */
+    uint8_t pend_active;               /* queued Pattern Play selection/range at next pattern end */
     uint8_t pattern_start, pattern_end; /* 0x20000BE4 selection range (start/end) */
     uint8_t track_47c;                /* 0x2000047C: set track len on next append */
     uint16_t pat_addr;                /* 0x20000404: loaded pattern block */

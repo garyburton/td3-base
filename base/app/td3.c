@@ -691,6 +691,19 @@ static void seq_pattern_end(td3_t *t)
         if (t->section != old_sec) publish_led(t);
         return;
     }
+    if (t->mode >= TD3_MODE_PATTERN_PLAY && t->pend_active) {
+        t->pattern_start = t->pend_start;
+        t->pattern_end = t->pend_end;
+        t->section = t->pend_section;
+        t->pattern_slot = t->pend_cur;
+        t->pend_active = 0;
+        t->seq.transpose = t->transpose_global;
+        t->seq.step = 0;
+        t->seq.note_idx = 0;
+        load_pattern(t);
+        publish_led(t);
+        return;
+    }
     if (t->mode == TD3_MODE_TRACK_WRITE) {
         if (!t->track_pending) {
             uint8_t b = t->track[t->track_pos];
@@ -1866,6 +1879,27 @@ static void ui_press(td3_t *t, uint8_t id)
                 if (t->seq.active) track_write_select(t, slot);
             } else if (t->mode == TD3_MODE_TRACK_PLAY) {
                 /* white keys are inert in TRACK PLAY */
+            } else if (t->mode == TD3_MODE_PATTERN_PLAY && t->seq.active) {
+                /* queue selection; two held pattern keys select an inclusive range */
+                uint8_t other = 0xff;
+                static const uint8_t whites[8] = { 4, 6, 8, 9, 11, 13, 15, 16 };
+                for (unsigned i = 0; i < 8; i++) {
+                    uint8_t k = whites[i];
+                    if (k != id && t->key_down[k]) {
+                        uint8_t os = key_to_slot(k);
+                        if (os != 0xff) { other = os; break; }
+                    }
+                }
+                if (other != 0xff) {
+                    uint8_t mn = slot < other ? slot : other;
+                    uint8_t mx = slot > other ? slot : other;
+                    t->pend_start = mn; t->pend_end = mx; t->pend_cur = mn;
+                } else {
+                    t->pend_start = t->pend_end = t->pend_cur = slot;
+                }
+                t->pend_section = t->section;
+                t->pend_active = 1;
+                publish_led(t);
             } else {
                 select_pattern(t, slot);
             }
